@@ -269,6 +269,51 @@ Route surface **197, 0 added, 0 removed**, all seven coverage figures unchanged.
 RUSTSEC-2026-0620 ignored rather than absent, wasm32 check clean. No catalog
 change — **335 arms**, as at `0.110.0`.
 
+**Bundle, CI to CI**, measured the same way on both tips (every uploaded
+module, not the first `.js`):
+
+| commit | `Cargo.toml` | `index_bg.wasm` | `shim.js` | gzip total |
+|---|---|---|---|---|
+| `cdc1d58` (`0.110.0` tag) | `0.110.0` | 909,362 B | 10,699 B | 920,061 B |
+| `206dab6` (`0.111.0` tag) | `0.111.0` | 909,275 B | 10,699 B | **919,974 B** |
+
+**−87 B**, all of it in the wasm module; `shim.js` is unchanged to the byte.
+**35%** of the 2,621,440 B budget. The only bundle-affecting change in this cut
+is `serde_json` 1.0.149 → 1.0.157, so a security bump **shrank** the Worker.
+
+**The code-versus-version split is missing, and that is the architect's
+method error.** `0.110.0` could attribute its +990 B as +834 B of code plus
++156 B of version string because its code commit was pushed, measured by CI,
+and only then followed by the release commit. This cut committed both locally
+and pushed them together, and a `push` event builds only the pushed tip — so
+no CI run exists for `184a0ac` at version `0.110.0`, and the split cannot be
+recovered. Measuring it locally now would diff a local build against a CI
+baseline, which this project has already been burned by, so the figure above
+is reported as an absolute delta only. **The two-commit method requires two
+pushes, not two commits** — `contributing.md`'s bundle rule says to measure at
+the release commit and does not yet say that.
+
+**CI: 15 push workflow runs, 16 check runs, every one green**, and the check-run
+rule written at `0.110.0` is confirmed for the first time on a release tip:
+*16 check runs from 15 workflows, plus `Security audit` when, and only when,
+`rustsec/audit-check` has a finding.* There is no finding, `Security audit` is
+absent, and the count is 16. The name set is byte-identical to `0.110.0`'s tip.
+`audit` and `deny` both report clean — the first release tip in this sequence
+where the advisory gates are green on their own merits rather than by
+disposition alone.
+
+The GitHub Release published itself from the tag push: body byte-identical to
+`scripts/changelog-release-notes.sh 0.111.0` (10,759 B) plus the 142 B
+provenance footer, not a draft, not a prerelease.
+
+**The advisory tracker still says otherwise.** `rustsec/audit-check` opens an
+issue per advisory and never closes one, so three of the five open issues now
+describe finished work — #13 (`url`) stale since `0.110.0`, #16 and #17
+(`serde_json`) closed by this release. #14 (`chrono`) and #15
+(`curve25519-dalek`) are legitimately open against their dated ignores. The
+dispositions are recorded; closing the issues is the owner's action, and the
+rule that a cut closes the issues it resolves is rowed for `0.112.0`.
+
 ---
 
 ## [0.110.0] - 2026-11-27
