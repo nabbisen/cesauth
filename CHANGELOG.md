@@ -84,6 +84,193 @@ why, and `ROADMAP.md` carries its own dated row recording its size
 
 ---
 
+## [0.111.0] - 2026-12-08
+
+**Minor** — three advisories close, a fourth gets a mitigation whose first
+justification was wrong and is now right, Ed25519 gains the published test
+vectors it never had, and the CHANGELOG splits. Two slices, two review rounds,
+and one correction that reverses the premise the cut was scoped on.
+
+**On the level, which the architect got wrong at dispatch.** Both handoffs
+argued **patch**, and by the content test in `contributing.md` that argument is
+sound: everything here is a fix, a test, a build-config pin or housekeeping, and
+nothing is newly possible that was not. But the rubric binds the number to the
+word — a patch is `X.Y.Z+1`, so arguing patch meant cutting **0.110.1**, and
+every artifact from the scope document onward said **0.111.0**, which is
+`X.Y+1.0`. The number is what was scoped, dispatched and authorized, so the
+release is a **minor** and the patch argument fails on its own terms rather than
+on its content. Recorded here because a level argued at dispatch is supposed to
+be challengeable by review, and this one was wrong in a way review did not catch
+either — the gate that would have caught it only validates *patch* claims, and
+this release never presented itself to that gate as one.
+
+### Security — three advisories close by version, one by backend
+
+`cargo deny` was red on the `0.110.0` tip for seven scheduled runs. Four
+findings:
+
+| advisory | crate | action |
+|---|---|---|
+| RUSTSEC-2026-0649 | `serde_json` 1.0.149 | **1.0.157** |
+| RUSTSEC-2026-0650 | `serde_json` 1.0.149 | **1.0.157** |
+| yanked | `pin-project-lite` 0.2.17 | **0.2.19** |
+| RUSTSEC-2026-0620 | `curve25519-dalek` 4.1.3 | **mitigated, dated ignore** |
+
+The two `serde_json` advisories were bumped rather than analysed: the fix is a
+patch bump of a transitive crate, which costs less than establishing whether it
+is reachable, so reachability was deliberately **not** studied and is not
+claimed either way. One route is recorded because it changes how urgent the bump
+was, not because it was tested: `POST /webauthn/authenticate/finish`
+deserializes its body into a struct whose `response` field is
+`serde_json::Value`, and being the login endpoint it cannot require a session —
+RUSTSEC-2026-0650's stated shape, on an unauthenticated endpoint.
+
+### Fixed — the ignore for RUSTSEC-2026-0620 rested on a false premise
+
+The scope document for this cut asserted that host builds compiled and ran the
+vulnerable AVX-512 backend, that the 1,794-test suite had therefore been
+exercising it, and that `cesauth-migrate` ran it too. **All three were wrong,
+and they had been written into an advisory ignore's justification** before
+review caught them.
+
+`curve25519-dalek` 4.1.3 gates the AVX-512 arm on
+`#[cfg(all(curve25519_dalek_backend = "simd", nightly))]`
+(`src/backend/mod.rs:49,56`), and its `build.rs` emits `nightly` only on a
+nightly compiler. `rust-toolchain.toml` pins **stable 1.98.1**. So the arm was
+never compiled in any ordinary build: host builds selected `simd` → **AVX-2**,
+which the advisory names explicitly as unaffected. The architect's error was
+quoting the runtime-dispatch block without reading the `cfg` four lines above
+it.
+
+What was genuinely exposed is the one job nobody had looked at:
+`.github/workflows/fuzz.yml` installs nightly and fuzzes `cesauth-core`, so it
+**is** the only build in this repository that compiles the bug — and
+`.cargo/config.toml`'s pin did not reach it, because `cargo-fuzz` sets its own
+`RUSTFLAGS` and an environment `RUSTFLAGS` makes Cargo ignore
+`target.*.rustflags` rather than merge with it. That job now sets the pin
+itself, verified from the build artifact: `rustc-cfg=nightly` and
+`backend="serial"` together, the arm available and not selected.
+
+The advisory's own severity ceiling, now recorded in both ignore files: for
+`ed25519-dalek`, *"in the worst case, a valid signature under an
+attacker-chosen public key would appear as invalid"* — a false reject, not
+forgery and not key recovery. The pin is also the advisory's **own** documented
+workaround for the 4.0.0–4.1.3 range.
+
+### Added — Ed25519 finally has the vectors TOTP and PKCE already had
+
+`jwt/signer.rs`'s eleven tests all sign and then verify with the same code, and
+a round-trip passes even when the arithmetic is uniformly wrong. TOTP has pinned
+RFC 6238 Appendix B vectors and PKCE has RFC 7636 Appendix B; **the algorithm
+that signs every token this project issues had none.**
+
+All five RFC 8032 §7.1 vectors are now pinned — TEST 1, 2, 3, **1024** (1023-byte
+message) and SHA(abc) — each asserting three things: signing reproduces the
+published signature byte for byte, the published signature verifies, and a
+single flipped bit fails verification. 3 tests, 15 assertions, `#[cfg(test)]`,
+built from raw key bytes so they test the arithmetic and not the PKCS#8 loader.
+Correctness is by construction: a mistranscribed field fails rather than passes.
+
+### Changed — host builds now compile the backend production actually runs
+
+Independent of the advisory, the host suite compiled **AVX-2** while the
+deployed Worker compiles **serial**: two different arithmetic backends for the
+crypto that signs every token, with the tests vouching for one and production
+running the other. `.cargo/config.toml` pins x86_64 host builds to `serial`,
+scoped rather than global so it cannot reach the wasm32 target. This is the
+robustness argument for the pin, and it is the one that survived review.
+
+### Added — two gates, and one that deliberately does not fail yet
+
+- **Backend check.** `drift-scan.sh` reads the compiled fact — the build
+  script's own emitted cfg — across `target/` **and** `fuzz/target/`, covering
+  three Cargo layouts, and asserts `fuzz.yml` still carries its pin on the line
+  that sets it rather than anywhere in the file. When no artifact exists it says
+  which of the two facts it verified and fails if neither holds. `drift-scan.yml`
+  gained a `cargo check` so it is not reading an empty tree on every CI run,
+  which is what it had been doing.
+- **ROADMAP per-row ceiling**, 400 B, **reported and not gated**: 69 rows
+  scanned, **61 over**, with the 49 short `## Shipped` one-liners named as out
+  of scope. It flips to a failure in the commit that lands the condensing, not
+  before — a gate that is red on arrival is worse than no gate.
+
+### Changed — the CHANGELOG splits; the ROADMAP's volume work does not finish
+
+CHANGELOG.md had 3,896 B of headroom and the next entry needed more than that,
+so 0.102.0–0.106.0 moved to `docs/changelog-archive/CHANGELOG-0.102-to-0.106.md`
+verbatim: **78,024 → 41,880 B**, reconciled byte-for-byte in that directory's
+dated note.
+
+ROADMAP.md archived both of its histories — 69 history blocks and a 129,615 B
+prose release log nested inside `## Planned` that no plan had counted —
+**482,377 → 109,751 B**. Re-measuring also corrected two of the architect's own
+figures and withdrew a proposal to re-derive RFC 028's budget, which turned out
+to be achievable after all.
+
+**This does not complete the volume work.** ROADMAP.md is **2.7× its ~40 KB
+budget** and 61 of 69 live rows exceed the per-row ceiling; condensing them is
+judgement work on 69 distinct items and it rides `0.112.0`, before that
+release's own entry. Both ROADMAP checks stay informational until it lands.
+
+Six rows that scheduled already-shipped work were corrected — two of them had
+said "next cut" for the `url` and `chrono` advisories that shipped in
+`0.110.0`. One row is recorded as unresolved rather than guessed. Executing the
+archive also found what the handoff had got wrong: the prose log was **not**
+uniformly historical, and ~120 bullets had to be checked individually against
+`rfcs/proposed/` and the tree to keep still-open items out of a file named
+"shipped".
+
+### Withdrawn — a claimed `deny.toml` gap that was not one
+
+`0.111.0a`'s report flagged that RUSTSEC-2026-0543 (`chrono`) is ignored in
+`.cargo/audit.toml` but not `deny.toml`, concluding `cargo deny` had been
+silently exposed. It had not: `chrono` reaches this workspace only through
+`worker` ← `cesauth-adapter-cloudflare`/`cesauth-backend`, both excluded by
+`deny.toml`'s `[graph]`, so that advisory is not in the graph `cargo deny`
+examines. The two files differ because they check different populations. The
+finding is withdrawn and nothing is scheduled against it.
+
+### Security answer
+
+The diff touches no route handler, no migration, and nothing on the rubric's
+path list except `crates/core/src/jwt.rs`, which gains two lines declaring a
+`#[cfg(test)]` module. `crates/core/src/{audit,authz,session,totp,webauthn,
+oidc}` and `migrations/` are untouched. **No new data flow and no new attack
+surface.**
+
+- **197 routes, 0 added, 0 removed.** No schema change, no permission added, no
+  change to `compute_chain_hash`, no i18n key added or changed.
+- **Three advisories close by version**; `curve25519-dalek` stays at **4.1.3**
+  and is mitigated by backend selection, not upgraded. The vulnerable version
+  remains in the lockfile and the ignore is dated, justified and has a named
+  retirement condition: the `ed25519-dalek` 2 → 3 migration RFC.
+- **The one build that compiled the vulnerable arm now does not.** Verified from
+  the build artifact rather than from the workflow file.
+- **No change to the Worker's arithmetic.** wasm32 selected `serial` before this
+  cut and selects it after; the backend pin is x86_64-scoped and cannot reach it.
+- **What this answer does not claim.** The `serde_json` advisories' exploitability
+  was not tested in either direction. The `fuzz.yml` fix has **not** been
+  exercised in a real GitHub Actions run — it was verified locally on the same
+  nightly toolchain. Whether `ubuntu-latest` exposes `avx512ifma`+`avx512vl`,
+  and so whether that compiled code ever executed, is **not** established. The
+  tenancy console's six read routes still gate on authentication alone where the
+  design requires an explicit `AdminAction::ViewTenancy`; unchanged by this
+  release and required with the next tenancy slice.
+
+### Gates
+
+Host tests **1,836 / 0 / 4 across 13 `test result:` lines** — 1,797 from the
+five-crate command plus 39 from the migration chain, summed programmatically.
+Note the shape change: previous entries reported those two as separate figures,
+so this total is not comparable to `0.110.0`'s 1,794 without adding its 39.
+Route surface **197, 0 added, 0 removed**, all seven coverage figures unchanged.
+`drift-scan` clean, including the new backend line at **5 build artifacts, all
+"serial"**. Clippy 0 errors, `cargo deny` **ok in all four sections** with
+RUSTSEC-2026-0620 ignored rather than absent, wasm32 check clean. No catalog
+change — **335 arms**, as at `0.110.0`.
+
+---
+
 ## [0.110.0] - 2026-11-27
 
 **Minor** — the tenancy console's tenant list stops guessing, three audit
