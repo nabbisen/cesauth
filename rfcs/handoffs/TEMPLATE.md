@@ -110,6 +110,13 @@ Worth stating whenever it applies:
   will vanish once the root cause is fixed. Fixing a cascade at its symptom
   site is how genuine drift gets papered over.
 - **Load-bearing names or values** that must match something elsewhere.
+- **A G1 key submission.** When a handoff's first report-and-stop gate (G1)
+  is that a new key is needed — a map entry, a locale string, a config key, a
+  cryptographic key constant — require the implementer to quote the doc
+  comments on the keys already adjacent to where the new key will land, not
+  just restate the new key's own purpose. A key dropped in without reading
+  its neighbours' doc comments is the failure that has now recurred three
+  times.
 
 ## 9. Assert machine-checkable things mechanically
 

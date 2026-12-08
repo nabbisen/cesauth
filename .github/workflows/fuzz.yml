@@ -15,6 +15,36 @@
 # FINDINGS: file as a security issue per .github/SECURITY.md; do NOT push
 # the artifact in a public PR.
 #
+# RUSTSEC-2026-0620 (0.111.0-advisories-and-the-backend handoff; round 2
+# review, `.git-exclude/reviewed/0.111.0-round1-review.md` R2): this job
+# is the one build in the workspace that actually compiles
+# curve25519-dalek's buggy AVX-512 arm. That arm is gated
+# `#[cfg(all(curve25519_dalek_backend = "simd", nightly))]`, and this is
+# the only job that installs `nightly` -- every other build is stable and
+# never satisfies that `cfg`. `.cargo/config.toml`'s x86_64-scoped
+# `rustflags` pin to `serial` does not reach here: cargo-fuzz sets its
+# own `RUSTFLAGS` environment variable for its sanitizer/codegen flags,
+# and an environment `RUSTFLAGS` makes Cargo ignore `target.*.rustflags`
+# from `.cargo/config.toml` entirely -- they do not merge. So `RUSTFLAGS`
+# is set directly on the fuzz step below instead; cargo-fuzz reads any
+# pre-existing `RUSTFLAGS` and appends its own flags after it
+# (`cargo-fuzz` 0.13.2 `src/project.rs:301-308`), so this value survives.
+# Verify with `cpufeatures` in `unused_extern_names` (used only inside
+# the `simd` cfg block in `backend/mod.rs`), not by reading this file:
+#   cargo +nightly fuzz build jwt_parse   (RUSTFLAGS unset -> cpufeatures
+#     used, build/curve25519-dalek/<hash>/run/stdout shows backend="simd")
+#   RUSTFLAGS='--cfg curve25519_dalek_backend="serial"' \
+#     cargo +nightly fuzz build jwt_parse  (-> cpufeatures unused,
+#     run/stdout shows backend="serial")
+#
+# Residual not established either way: whether `ubuntu-latest` runners
+# expose `avx512ifma`+`avx512vl` decides whether the Avx512 arm, when
+# compiled, ever executed -- not tested here. And this job fuzzes a
+# parser; a faulty scalar multiplication's realistic consequence there
+# is a spurious fuzz finding, not a production compromise. Fixed because
+# it is cheap and the record should be true, not because anything here
+# was burning.
+#
 # RFC 156 §4.1: this job is deliberately NOT on the release path (recorded
 # in .github/release-gate-manifest.json's `not_on_release_path`) — a fuzz
 # run is non-deterministic, and a release gate that can fail for reasons
@@ -72,6 +102,12 @@ jobs:
 
       - name: Run one-shot fuzz (jwt_parse)
         working-directory: fuzz
+        # RUSTSEC-2026-0620: force the serial backend even under nightly's
+        # Avx512-capable cfg. cargo-fuzz appends its own RUSTFLAGS after
+        # this value rather than overwriting it, so this survives into
+        # the actual build (see the header comment above).
+        env:
+          RUSTFLAGS: '--cfg curve25519_dalek_backend="serial"'
         run: |
           cargo +nightly fuzz run jwt_parse \
             -- \

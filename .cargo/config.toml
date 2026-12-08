@@ -1,0 +1,51 @@
+# Pins the host build of curve25519-dalek to its `serial` backend.
+#
+# RUSTSEC-2026-0620: an arithmetic bug in curve25519-dalek 4.1.3's
+# AVX-512-IFMA backend. The advisory's own text: "in the worst case, a
+# valid signature under an attacker-chosen public key would appear as
+# invalid" -- a false-reject, not forgery or key recovery. `serial`,
+# `fiat`, and `simd` (AVX2) are all named unaffected.
+#
+# Corrected 2026-12-08 (round 2 review, `.git-exclude/reviewed/
+# 0.111.0-round1-review.md` R1): the AVX-512 arm is gated
+# `#[cfg(all(curve25519_dalek_backend = "simd", nightly))]`
+# (`backend/mod.rs:49`), and `build.rs:43` emits `cargo:rustc-cfg=nightly`
+# only when `rustc_version::Channel::Nightly`. This workspace's stable
+# toolchain is pinned (`rust-toolchain.toml`: 1.98.1; `test.yml`,
+# `clippy.yml`: `dtolnay/rust-toolchain@1.98.1`), so on every host build
+# that pin actually covers, the `Avx512` arm was never compiled and
+# `get_selected_backend()` could not return it -- host builds selected
+# `simd` -> AVX-2, which the advisory itself says is fine. **The AVX-512
+# bug was never reachable in this workspace's ordinary host or wasm32
+# builds.** It _is_ reachable in `.github/workflows/fuzz.yml`'s one-shot
+# job, which installs `nightly` deliberately for `cargo-fuzz`; that job
+# is fixed separately (R2 of the same review) because this file's
+# x86_64-scoped `rustflags` cannot reach a build cargo-fuzz runs with its
+# own `RUSTFLAGS` set -- an environment `RUSTFLAGS` makes Cargo ignore
+# `target.*.rustflags` entirely; they do not merge.
+#
+# So this pin is defence-in-depth and backend alignment, not closing a
+# live exposure: before this pin, the ordinary host test suite compiled
+# AVX-2 while wasm32 production compiles `serial` -- two different
+# arithmetic backends for the code that signs every token, with the
+# tests vouching for one and production running the other, neither the
+# buggy one. This pin aligns them onto the one production actually runs,
+# and the RFC 8032 known-answer vectors added alongside it verify that
+# aligned path against RFC-published values rather than only against
+# itself.
+#
+# Scoped to x86_64 only, not a global `[build] rustflags` -- that would
+# also apply to the wasm32 target and fight whatever flags CI sets there.
+# `build.rs:52-71` accepts `serial` unconditionally on any target; only a
+# `simd` override on an incapable one panics, so this flag is safe on
+# every x86_64 host regardless of actual CPU features.
+#
+# Verify by reading the emitted cfg (the build-script output under
+# target/.../build/curve25519-dalek-*/output), not by trusting this file
+# -- a config line can be present and still overridden elsewhere.
+#
+# Retires when the ed25519-dalek 2 -> 3 migration RFC lands (nine-crate
+# blast radius, scope-measured in the handoff's §4.4) and brings in a
+# curve25519-dalek version without this backend's bug.
+[target.'cfg(target_arch = "x86_64")']
+rustflags = ['--cfg', 'curve25519_dalek_backend="serial"']

@@ -11,7 +11,19 @@ yanked = "deny"
 # path into that stack (webauthn/cose.rs, signature verification) never
 # carries secret material, so the side channel this advisory describes
 # has nothing to leak here.
-ignore = ["RUSTSEC-2026-0387"]
+#
+# RUSTSEC-2026-0620 — see `.cargo/audit.toml` for the full justification
+# and revisit trigger (0.111.0-advisories-and-the-backend handoff,
+# corrected 2026-12-08 round 2 review R1/R4). Summary: an AVX-512
+# arithmetic bug in curve25519-dalek 4.1.3 (via ed25519-dalek, which
+# signs every token); severity ceiling is false-reject, not forgery or
+# key recovery. The AVX-512 arm only compiles on nightly, and this
+# workspace's stable-pinned toolchain never built it, so ordinary host
+# and wasm32 builds were never exposed -- only `fuzz.yml`'s deliberate
+# nightly job was (fixed separately). The host build is pinned to
+# `serial` anyway (`.cargo/config.toml`) for backend alignment with
+# wasm32 production, not to close a live exposure.
+ignore = ["RUSTSEC-2026-0387", "RUSTSEC-2026-0620"]
 
 [licenses]
 version = 2

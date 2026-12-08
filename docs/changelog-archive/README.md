@@ -21,10 +21,30 @@ budget (~80 KB for CHANGELOG.md, ~40 KB for ROADMAP.md).
 | [`CHANGELOG-0.90-to-0.91.md`](CHANGELOG-0.90-to-0.91.md) | v0.90.0 – v0.91.2 |
 | [`CHANGELOG-0.92-to-0.92.md`](CHANGELOG-0.92-to-0.92.md) | v0.92.0 – v0.92.7 |
 | [`CHANGELOG-0.93-to-0.101.md`](CHANGELOG-0.93-to-0.101.md) | v0.93 – v0.101 |
+| [`CHANGELOG-0.102-to-0.106.md`](CHANGELOG-0.102-to-0.106.md) | v0.102 – v0.106 |
 
-Current releases (**v0.102.0 and newer**) are in the root
+Current releases (**v0.107.0 and newer**) are in the root
 [`CHANGELOG.md`](../../CHANGELOG.md).
 
+> **2026-12-08, the 0.111.0 cut (slice 3)**: 0.102–0.106 archived (five
+> entries), root 78,024 → **41,880 B** (51% of the 81,920 B budget).
+> Reconciled: the moved range (lines 796–1456 of the pre-split file, i.e.
+> everything from `## [0.106.0]` through the end of the file) diffs
+> byte-identical against this file's own content past its header (`git
+> diff --no-index` against the pre-split `CHANGELOG.md`'s extracted
+> range, empty). 36,144 B left the root; 36,139 B of that is the moved
+> entries, the remaining 5 B being the trailing `---` separator that
+> this split leaves in the root (after the new last entry, 0.107.0,
+> which already carried its own leading `---` immediately before
+> `## [0.106.0]`) rather than carrying into the archive — the archive
+> file instead opens straight from `## [0.106.0]` after its own header,
+> same as every prior split. The archive file totals **36,311 B**: the
+> 36,139 B of moved entries plus **172 B** of this file's own new
+> header/intro text. Headroom: `81,920 − 41,880` = **40,040 B**, leaving
+> the four most recent minors (0.107–0.110) in the root. Done by hand,
+> not by `changelog-archive-split.sh` (handoff's own prohibited-shortcut
+> rule for this slice).
+>
 > **2026-11-17, the 0.107.0 cut (RFC 028 slice B)**: 0.93–0.101 archived
 > (nine entries), root 99,916 → **40,081 B**. Reconciled: the moved range
 > diffs byte-identical against commit `b03fc9e`'s `CHANGELOG.md`
@@ -126,9 +146,37 @@ Current releases (**v0.102.0 and newer**) are in the root
 | File | Versions |
 |---|---|
 | [`ROADMAP-shipped-0.31-to-0.52.md`](ROADMAP-shipped-0.31-to-0.52.md) | v0.31.0 – v0.52.1 (full narrative) |
+| [`ROADMAP-shipped-0.53-to-0.110.md`](ROADMAP-shipped-0.53-to-0.110.md) | v0.53.0 – v0.110.0 (table rows + prose log, still-live rows/items left in root) |
 
 The root [`ROADMAP.md`](../../ROADMAP.md) keeps a condensed summary table
 with links back to this directory.
+
+> **2026-12-08, the 0.111.0 cut (slice 3)**: ROADMAP.md's "Next minor
+> releases" table and prose release log, both measured by block for the
+> first time, were 93%+ of a 482,377 B file against a 40,960 B (~40 KB)
+> budget. Archived verbatim to `ROADMAP-shipped-0.53-to-0.110.md`: **72**
+> table rows struck through or marked shipped/done/decided (of 141 total
+> data rows), plus **1,767 lines** of the prose log found to be genuinely
+> historical. **Not** archived, and left live in root: **69** table rows
+> still scheduling open work, plus **368 lines** of the prose log —
+> standalone backlog items (`### Later`'s unshipped entries, RFC 110a,
+> RFC 112, RFCs 119–124, the real-mail-provider gap, several WebAuthn/OIDC
+> backlog features) found interleaved with shipped narrative rather than
+> cleanly separated by section, so each of the prose log's ~120 top-level
+> bullets was individually checked rather than assumed uniform. Root
+> ROADMAP.md: 482,377 → **109,394 B** (still over budget — the per-row
+> condensing of the 67 remaining live table rows, RFC 028's own mechanism
+> for reaching the ~40 KB floor, is explicitly deferred to a second commit
+> per this cut's own known-risks section). Three rows scheduling already-
+> shipped work as if still pending were corrected in place (status cell
+> only, content untouched) before archiving: RFC 185 §5.3 screen 1
+> (shipped 0.100.0, not "THE NEXT CUT"), RFC 188 (shipped in two phases,
+> 0.108.0 and 0.109.0, not "queued for 0.108.0"), and a TEMPLATE.md
+> consequence row whose own text already said "nothing to build" while its
+> status cell still read "after the next cut". A fourth candidate row
+> (private-document mirroring, unverified) was left unchanged rather than
+> guessed at. Done by hand, not by a script — none exists for the ROADMAP
+> side of this split.
 
 ## Archive policy (RFC 028)
 

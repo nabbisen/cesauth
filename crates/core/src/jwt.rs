@@ -16,3 +16,5 @@ pub use signer::{JwtSigner, verify_for_introspect};
 
 #[cfg(test)]
 mod proptests;
+#[cfg(test)]
+mod rfc8032_vectors;

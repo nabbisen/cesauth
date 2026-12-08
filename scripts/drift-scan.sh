@@ -923,6 +923,64 @@ echo "ℹ️   roadmap size (not gated, D2): ROADMAP.md is ${roadmap_bytes} byte
      "against its own ~${roadmap_budget_bytes}-byte (~40 KB) budget" \
      "(${roadmap_factor}x over)"
 
+# ---------------------------------------------------------------------------
+# 0.111.0 handoff slice 3 -- ROADMAP.md per-row byte ceiling (RFC 028's own
+# "a row is a summary and a path" rule, made mechanical).
+#
+# Scans the "Next minor releases" table only -- the header row and the
+# `|---|---|---|` separator are excluded by name below, not silently
+# skipped. Reported, not yet gated: this cut archived both ROADMAP
+# histories (the forced half) but deferred condensing the 67 rows that
+# were already live before the archive split (the slow, judgement-driven
+# half -- known risk, this cut's own handoff), so most of them still
+# exceed 400 B today. Flip this to a hard failure in the same commit that
+# lands the condensing, not before -- a gate that is red on arrival is
+# worse than no gate, the same reason the byte-budget line above stays
+# ungated until the file actually fits it.
+# ---------------------------------------------------------------------------
+
+ROADMAP_ROW_CEILING_BYTES=400
+roadmap_row_table_start=$(grep -n '^### Next minor releases$' "${REPO_ROOT}/ROADMAP.md" | head -1 | cut -d: -f1)
+roadmap_row_checked=0
+roadmap_row_over=""
+if [[ -n "$roadmap_row_table_start" ]]; then
+    in_table=0
+    rlineno=$((roadmap_row_table_start - 1))
+    while IFS= read -r rline; do
+        rlineno=$((rlineno + 1))
+        if [[ "$rline" == '| Release | Level | Content |' ]]; then
+            in_table=1
+            continue
+        fi
+        if [[ "$in_table" -eq 1 && "$rline" == '|---|---|---|' ]]; then
+            continue
+        fi
+        if [[ "$in_table" -eq 1 && "$rline" != '|'* ]]; then
+            break
+        fi
+        if [[ "$in_table" -eq 1 ]]; then
+            roadmap_row_checked=$((roadmap_row_checked + 1))
+            rbytes=$(printf '%s' "$rline" | wc -c)
+            if [[ "$rbytes" -gt "$ROADMAP_ROW_CEILING_BYTES" ]]; then
+                roadmap_row_over="${roadmap_row_over}${rlineno} (${rbytes} B)\n"
+            fi
+        fi
+    done < <(tail -n "+${roadmap_row_table_start}" "${REPO_ROOT}/ROADMAP.md")
+fi
+roadmap_row_over_count=$(printf '%b' "$roadmap_row_over" | grep -c . || true)
+roadmap_total_pipe_rows=$(grep -c '^|' "${REPO_ROOT}/ROADMAP.md")
+roadmap_shipped_pipe_rows=$((roadmap_total_pipe_rows - roadmap_row_checked - 2))
+
+echo "ℹ️   roadmap per-row ceiling (not gated yet, 0.111.0 slice 3 D14): scanned" \
+     "${roadmap_row_checked} table row(s) under ### Next minor releases" \
+     "(header/separator excluded) against a ${ROADMAP_ROW_CEILING_BYTES}-byte" \
+     "ceiling -- ${roadmap_row_over_count} over; ${roadmap_shipped_pipe_rows}" \
+     "more pipe row(s) under ## Shipped are out of scope for this check" \
+     "(short one-liners, already the right shape)"
+if [[ "$roadmap_row_over_count" -gt 0 ]]; then
+    printf '%b' "$roadmap_row_over" | while IFS= read -r l; do [[ -n "$l" ]] && echo "    line $l"; done
+fi
+
 if [[ "$changelog_bytes" -gt "$CHANGELOG_BUDGET_BYTES" ]]; then
     echo ""
     echo "CHANGELOG.md is ${changelog_bytes} bytes, over the" \
@@ -2382,6 +2440,122 @@ fi
 
 if [[ "$selfcontain_failed" -eq 1 ]]; then
     exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# 0.111.0 handoff -- curve25519-dalek backend-serial check.
+#
+# RUSTSEC-2026-0620 is an AVX-512 arithmetic bug in curve25519-dalek's
+# "simd" backend (our resolved range, 4.0.0-4.1.3), reachable only when
+# both `curve25519_dalek_backend="simd"` and `nightly` are compiled in --
+# this workspace's ordinary builds are stable-pinned and never satisfy
+# the second half, so .cargo/config.toml's `serial` pin here is backend
+# alignment with wasm32 production, not closure of a live exposure (see
+# .cargo/audit.toml for the full correction, round 2 review R1). .cargo/
+# config.toml pins the host build to `--cfg curve25519_dalek_backend=
+# "serial"` via an x86_64-scoped `rustflags` entry -- scoped rather than
+# global so it doesn't fight wasm32's own CI flags, which already compile
+# "serial" unconditionally because curve25519-dalek's build.rs never
+# considers "simd" capable off x86_64. This check reads the compiled
+# fact itself -- the build script's own emitted cfg output -- rather
+# than trusting that the config file is present and assuming it is
+# honoured; a flag that silently stopped applying would leave the pin
+# file in place while a different backend compiled again.
+#
+# Two build-directory layouts are matched because this project has
+# actually observed both: an older Cargo lays the build out as
+# `build/<crate>-<hash>/output`; a newer one (confirmed locally with
+# cargo 1.102.0-nightly via `fuzz/`) uses `build/<crate>/<hash>/run/
+# stdout` with no file literally named `output` anywhere in the tree --
+# the round 1 review's warning that a toolchain bump could silently
+# convert this into the vacuous branch even with a build present is not
+# hypothetical; it already reproduces on a toolchain installed in this
+# repo's own environment.
+# ---------------------------------------------------------------------------
+
+backend_checked=0
+backend_bad=""
+# Both target dirs: the workspace's own, and fuzz/'s. cargo-fuzz builds into
+# fuzz/target, and that is the ONE build in this repo that compiles the
+# vulnerable AVX-512 arm at all (it is the only job on nightly, and the arm is
+# `#[cfg(all(..., nightly))]`), so leaving it out would scan every build that
+# was never at risk and skip the one that was.
+for backend_root in "${REPO_ROOT}/target" "${REPO_ROOT}/fuzz/target"; do
+    [[ -d "$backend_root" ]] || continue
+    while IFS= read -r outfile; do
+        [[ -z "$outfile" ]] && continue
+        backend_checked=$((backend_checked + 1))
+        if ! grep -q 'curve25519_dalek_backend="serial"' "$outfile"; then
+            backend_bad="${backend_bad}${outfile}\n"
+        fi
+    done < <(find "$backend_root" -type f \
+                  \( -path '*/build/curve25519-dalek-*/output' \
+                  -o -path '*/build/curve25519-dalek/*/output' \
+                  -o -path '*/build/curve25519-dalek/*/run/stdout' \) \
+                  2>/dev/null)
+done
+
+config_pin_present=0
+if grep -q 'curve25519_dalek_backend="serial"' "${REPO_ROOT}/.cargo/config.toml" 2>/dev/null; then
+    config_pin_present=1
+fi
+
+# The fuzz job's pin lives in an env var on its own step, because an
+# environment RUSTFLAGS overrides `target.*.rustflags` from
+# .cargo/config.toml rather than merging with it -- so .cargo/config.toml's
+# pin does not reach that build and this is the only thing that does.
+# Always checkable, never vacuous: a text assertion on a workflow file.
+# Round 2 of 0.111.0 fixed the build; this is what keeps it fixed.
+# Match the line that actually SETS it, not the cfg string anywhere in the
+# file -- fuzz.yml's own comments explain the pin and would satisfy a
+# whole-file grep even with the env line deleted.
+if ! grep -qE '^[[:space:]]*RUSTFLAGS:.*curve25519_dalek_backend="serial"' \
+        "${REPO_ROOT}/.github/workflows/fuzz.yml" 2>/dev/null; then
+    echo "❌  .github/workflows/fuzz.yml no longer sets RUSTFLAGS with" \
+         "curve25519_dalek_backend=\"serial\" (RUSTSEC-2026-0620). That job" \
+         "is the only one in this repo that installs nightly, and the" \
+         "vulnerable AVX-512 arm is gated on cfg(nightly), so it is the only" \
+         "build that compiles the bug. .cargo/config.toml's pin does NOT" \
+         "cover it -- cargo-fuzz sets its own RUSTFLAGS, and an environment" \
+         "RUSTFLAGS makes Cargo ignore target.*.rustflags entirely." >&2
+    exit 1
+fi
+
+if [[ "$backend_checked" -eq 0 ]]; then
+    if [[ "$config_pin_present" -eq 1 ]]; then
+        echo "ℹ️   curve25519-dalek backend: 0 build artifact(s) found under" \
+             "target/ (absent or clean) -- this run only verified that" \
+             ".cargo/config.toml still carries the x86_64 serial-backend" \
+             "pin's text, NOT that any compiled artifact actually honoured" \
+             "it. A CI run with no prior build step takes this branch on" \
+             "every invocation; see .github/workflows/drift-scan.yml for" \
+             "the \`cargo check\` step that gives this check something to" \
+             "read instead."
+    else
+        echo "❌  curve25519-dalek backend: 0 build artifact(s) found under" \
+             "target/, AND .cargo/config.toml no longer carries the" \
+             "curve25519_dalek_backend=\"serial\" x86_64 rustflags pin" \
+             "text (RUSTSEC-2026-0620 mitigation) -- this check verified" \
+             "neither the compiled fact nor the config line." >&2
+        exit 1
+    fi
+elif [[ -n "$backend_bad" ]]; then
+    echo "❌  curve25519-dalek compiled with a backend other than \"serial\"" \
+         "(RUSTSEC-2026-0620 -- AVX-512 arithmetic bug, reachable only" \
+         "under nightly) in:" >&2
+    printf '%b' "$backend_bad" | while IFS= read -r l; do [[ -n "$l" ]] && echo "    $l" >&2; done
+    echo "" >&2
+    echo "    Check .cargo/config.toml's x86_64 rustflags entry is still" \
+         "present and still takes effect -- run \`cargo clean -p" \
+         "curve25519-dalek && cargo build\` and re-read the new build" \
+         "artifact. An environment RUSTFLAGS (e.g. cargo-fuzz) overrides" \
+         "this file's target.*.rustflags rather than merging with it --" \
+         "see .github/workflows/fuzz.yml for how that build pins serial" \
+         "instead." >&2
+    exit 1
+else
+    echo "ℹ️   curve25519-dalek backend: ${backend_checked} build artifact(s)" \
+         "under target/, all \"serial\" (RUSTSEC-2026-0620 mitigation holds)"
 fi
 
 echo "drift-scan: clean — no stale phrases detected."

@@ -109,4 +109,56 @@ ignore = [
     # retires with it), or a maintained fork becomes the ecosystem's
     # recommended replacement and `worker` adopts it.
     "RUSTSEC-2026-0543",
+
+    # ── RUSTSEC-2026-0620 — `curve25519-dalek` 4.1.3, AVX-512 scalar-
+    # multiplication arithmetic bug ──────────────────────────────────
+    #
+    # 0.111.0-advisories-and-the-backend handoff; corrected 2026-12-08
+    # (round 2 review, `.git-exclude/reviewed/0.111.0-round1-review.md`
+    # R1/R4). A vulnerability, not an unmaintained advisory. Scalar
+    # multiplication on an attacker-chosen Edwards/Ristretto point can
+    # produce an incorrect result on the AVX-512(-IFMA) backend --
+    # **severity ceiling: a valid signature under an attacker-chosen
+    # public key appears invalid (false-reject), not forgery or key
+    # recovery**, per the advisory's own text. `serial`, `fiat` and
+    # `simd` (AVX2) are named unaffected; the documented workaround for
+    # this version range (4.0.0-4.1.3) is `--cfg
+    # curve25519_dalek_backend="serial"`.
+    #
+    # Mitigated, not fixed -- the vulnerable version stays in the
+    # lockfile. The AVX-512 arm only compiles under
+    # `#[cfg(all(curve25519_dalek_backend = "simd", nightly))]`
+    # (`backend/mod.rs:49`), and `build.rs` emits `nightly` only on a
+    # nightly rustc. This workspace's stable toolchain is pinned
+    # (`rust-toolchain.toml`: 1.98.1), so:
+    #   - production (wasm32-unknown-unknown): never built a non-serial
+    #     backend. `build.rs`'s `is_capable_simd` requires x86_64 and
+    #     64-bit pointers; the wasm32 build has always emitted
+    #     `curve25519_dalek_backend="serial"` with no flag at all.
+    #   - ordinary host builds (`cargo test`, `cesauth-migrate`, CI's
+    #     stable toolchain): compiled `simd` (AVX-2), never the
+    #     `Avx512` arm -- the nightly-only `cfg` was never satisfied.
+    #     **The bug was never reachable here.** `.cargo/config.toml`'s
+    #     `x86_64`-scoped `rustflags` now forces `serial` anyway: not
+    #     to close an exposure, but so the host suite exercises the
+    #     same backend production runs (AVX-2 and `serial` are both
+    #     correct, but testing one while shipping the other is the
+    #     defect the pin removes), verified directly from the
+    #     build-script artifact.
+    #   - `.github/workflows/fuzz.yml`'s one-shot job: installs
+    #     `nightly` deliberately for `cargo-fuzz`, so the `Avx512` arm
+    #     **does** compile there. This is the one build that was
+    #     actually at risk; fixed separately (same review, R2) because
+    #     cargo-fuzz sets its own `RUSTFLAGS` environment variable,
+    #     which makes Cargo ignore this file's `target.*.rustflags`
+    #     entirely rather than merge with it.
+    #
+    # The real fix is `ed25519-dalek` 2 -> 3 (which pulls
+    # `curve25519-dalek` 5.1.0+), a nine-crate migration touching
+    # `sha2`/`digest` (workspace deps reaching the ADR-010 hash chain,
+    # TOTP, PKCE and WebAuthn) and dropping `ed25519-dalek`'s `std`
+    # feature -- its own RFC and release, not this patch.
+    #
+    # Revisit when: that `ed25519-dalek` 2 -> 3 RFC lands and ships.
+    "RUSTSEC-2026-0620",
 ]

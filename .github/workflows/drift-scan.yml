@@ -16,6 +16,16 @@
 # tag-reading checks added in 0.91.2 cannot run in CI at all, and the gate
 # would be decorative -- which is the exact defect RFC 164 and RFC 168 were
 # written to stop.
+#
+# 0.111.0 round 2 review R3 (`.git-exclude/reviewed/
+# 0.111.0-round1-review.md`): the curve25519-dalek backend check added in
+# 0.111.0a reads build-script artifacts under `target/`, but this job had
+# no build step -- `target/` never existed here, so the check took its
+# "0 artifacts, nothing verified" branch on every single run, silently.
+# The `cargo check` below exists only to populate that one artifact
+# cheaply (no full test run) so drift-scan.sh has something to read; this
+# is otherwise still "no Rust toolchain" for everything else the script
+# checks.
 
 name: drift-scan
 
@@ -36,6 +46,11 @@ jobs:
           # tag refs, but only full history also resolves a tag to its
           # commit, which the level backstop will need when it is built.
           fetch-depth: 0
+
+      - uses: dtolnay/rust-toolchain@1.98.1
+
+      - name: Build curve25519-dalek (for the backend-pin check only)
+        run: cargo check -p cesauth-core
 
       - name: Run drift-scan
         run: bash scripts/drift-scan.sh --verbose
