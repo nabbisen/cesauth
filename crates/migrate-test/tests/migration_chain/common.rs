@@ -97,6 +97,31 @@ pub fn apply_migrations_through(prefix: &str) -> RusqliteResult<Connection> {
     Ok(conn)
 }
 
+/// Apply every migration after the one whose filename starts with
+/// `prefix`, on a database prepared with `apply_migrations_through`.
+pub fn apply_migrations_after(conn: &Connection, prefix: &str) -> RusqliteResult<()> {
+    let mut files: Vec<_> = fs::read_dir(migrations_dir())
+        .expect("read migrations dir")
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| p.extension().map(|x| x == "sql").unwrap_or(false))
+        .collect();
+    files.sort();
+
+    let cutoff = files.iter().position(|p| {
+        p.file_name().and_then(|n| n.to_str())
+            .map(|n| n.starts_with(prefix))
+            .unwrap_or(false)
+    }).unwrap_or_else(|| panic!("no migration file starts with {prefix:?}"));
+
+    for path in &files[cutoff + 1..] {
+        let sql = fs::read_to_string(path)
+            .unwrap_or_else(|e| panic!("read {:?}: {e}", path));
+        conn.execute_batch(&sql)?;
+    }
+    Ok(())
+}
+
 /// Return the expected SCHEMA_VERSION: the count of *.sql files in
 /// migrations/.
 pub fn expected_schema_version() -> u32 {

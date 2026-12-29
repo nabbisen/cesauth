@@ -60,7 +60,16 @@ CREATE TABLE authenticators (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-INSERT INTO authenticators SELECT * FROM authenticators_pre_0020;
+-- Columns are named on both sides. `tenant_id` is last in the old table
+-- and third in the new one, so a positional copy puts values into the
+-- wrong columns. (Corrected in 0.112.0; the resulting schema is the same.)
+INSERT INTO authenticators
+    (id, user_id, tenant_id, credential_id, public_key, sign_count, transports,
+     aaguid, backup_eligible, backup_state, name, created_at, last_used_at)
+SELECT
+     id, user_id, tenant_id, credential_id, public_key, sign_count, transports,
+     aaguid, backup_eligible, backup_state, name, created_at, last_used_at
+FROM authenticators_pre_0020;
 DROP TABLE authenticators_pre_0020;
 
 CREATE INDEX IF NOT EXISTS idx_authenticators_user   ON authenticators(user_id);

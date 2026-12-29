@@ -47,7 +47,6 @@ and `/jwks.json` becomes invalid for your clients.
 
 | What happens | Basis | What you can do |
 |---|---|---|
-| **Migration 0020 fails or corrupts passkeys** on a database that already has some. New installations are not affected. | Tested in SQLite | [Change one statement first](./deployment/migration-procedures.md#migration-0020-fails-if-you-have-passkeys). |
 | **`cesauth-migrate import` and `refresh-staging` do not work.** | Read | [Use a D1 export](./deployment/data-migration.md#moving-a-deployment). |
 | Redacted exports still contain email addresses in the audit log. | Read | Treat them as personal data. |
 | **After audit retention deletes its first rows, "Verify now" reports tampering that did not happen.** The daily check does not have this problem. | Tested | Do not use "Verify now" once rows have been deleted, or set `AUDIT_RETENTION_DAYS = "0"`. By default nothing is deleted before 365 days. If the false alarm is already there, see [When the check fails](./expert/audit-log-hash-chain.md#when-the-check-fails). |

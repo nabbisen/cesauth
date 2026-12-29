@@ -125,5 +125,5 @@ status.
 | 0011 to 0015 | 0.53.0 | Membership permissions, cascading deletes, keys per tenant, indexes, request ids |
 | 0016, 0017 | 0.55.0 | Repairs to foreign keys |
 | 0018, 0019 | 0.56.0 | Invitations, deletion requests |
-| 0020 | 0.58.0 | Tenant of a passkey. [Fails if you have passkeys.](../deployment/migration-procedures.md#migration-0020-fails-if-you-have-passkeys) |
+| 0020 | 0.58.0 | Tenant of a passkey. [Corrected in 0.112.0.](../deployment/migration-procedures.md#migration-0020-and-existing-passkeys) |
 | 0021 | 0.103.0 | Actor column in the audit log |

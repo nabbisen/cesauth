@@ -34,45 +34,23 @@ create the new shape, copy the rows and drop the old one (0004, 0012,
 - Keep the time between applying and deploying short. The old Worker may
   fail against the new shape.
 
-### Migration 0020 fails if you have passkeys
+### Migration 0020 and existing passkeys
 
-> **Stop if you are upgrading from 0.57.0 or earlier and any user has
-> registered a passkey.** As shipped, `0020_authenticator_tenant_id.sql`
-> copies columns by position, and the positions differ. Depending on the
-> data, it either fails or writes values into the wrong columns, which
-> destroys the passkeys.
+Releases before 0.112.0 shipped `0020_authenticator_tenant_id.sql` with a
+statement that fails, or damages passkeys, on a database that already has
+some. Apply it from 0.112.0 or later.
 
-See whether you are affected:
+If you have **already** applied the old file to a database that had passkeys,
+and it did not stop with an error, check them before anything else:
 
 ```sh
-wrangler d1 migrations list cesauth --remote                # is 0020 pending?
-wrangler d1 execute cesauth --remote --command "SELECT count(*) FROM authenticators;"
+wrangler d1 execute cesauth --remote --command \
+  "SELECT id, tenant_id, credential_id, typeof(public_key) FROM authenticators LIMIT 20;"
 ```
 
-If 0020 is pending and the count is not zero, change one statement in your
-copy of the file before you apply it. Replace
-
-```sql
-INSERT INTO authenticators SELECT * FROM authenticators_pre_0020;
-```
-
-with
-
-```sql
-INSERT INTO authenticators
-  (id, user_id, tenant_id, credential_id, public_key, sign_count, transports,
-   aaguid, backup_eligible, backup_state, name, created_at, last_used_at)
-SELECT
-   id, user_id, tenant_id, credential_id, public_key, sign_count, transports,
-   aaguid, backup_eligible, backup_state, name, created_at, last_used_at
-FROM authenticators_pre_0020;
-```
-
-This version was tested against SQLite, not against D1. Try it on a copy
-of your database first.
-
-A new installation is not affected, and neither is a database with no
-passkeys.
+`tenant_id` must name a tenant and `typeof(public_key)` must be `blob`. If
+they do not, [restore the database](#if-a-migration-fails) to a time before
+the upgrade, then apply the corrected file.
 
 ### Which release brought which migration
 
@@ -81,7 +59,7 @@ passkeys.
 | 0.54.0 | up to 0015 |
 | 0.55.0 | 0016, 0017 |
 | 0.56.0 | 0018 invitations, 0019 deletion requests |
-| 0.58.0 | 0020 authenticator tenant (see above) |
+| 0.58.0 | 0020 authenticator tenant ([see above](#migration-0020-and-existing-passkeys)) |
 | 0.103.0 | 0021 audit actor |
 
 ## If a migration fails
