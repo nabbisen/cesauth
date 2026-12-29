@@ -61,11 +61,33 @@ workflows that must start on such a push, and one of them checks that list.
 | `fuzz.yml` | Weekly, and for pull requests that change the JWT parser |
 
 **CI reports; it does not block.** GitHub can only require checks for pull
-requests, and this project commits to `main` directly. So run the checks
-before you push, and watch CI until it has finished.
+requests, and this project commits to `main` directly. So check what you
+changed before you push, and watch CI until it has finished. If it fails,
+repairing it comes before any other work.
 
 `unused_imports` and `unused_variables` are errors in `cesauth-backend`,
 through an attribute in its `lib.rs`.
+
+### Using the local machine
+
+CI makes the full run. Locally, run what your change touches, so that the
+machine stays usable for others:
+
+| Run locally | Leave to CI |
+|---|---|
+| Tests and clippy for the changed crates | The whole list above |
+| `drift-scan.sh` and `route-contracts-check.sh` | |
+| A new test without its fix, to see it fail | |
+| What CI cannot do, such as large downloads or comparisons | |
+
+For heavy runs (builds, the browser tests, whole test suites):
+
+- Use the lowest priority and at most half of the cores: `nice -n 19`, with
+  `CARGO_BUILD_JOBS` and `RUST_TEST_THREADS` set.
+- Do one at a time. If the load average is above half of the cores, wait.
+- Pause at 85 °C until the processor is below 70 °C.
+- Do not build in `/tmp`, which is often in memory. Use a folder that git
+  ignores, set `CARGO_TARGET_DIR` to it, and remove it afterwards.
 
 ### Pinned tools
 

@@ -30,10 +30,11 @@ costs nothing.
 
 ## Steps
 
-1. **Check that it is ready.** The implementer runs all
-   [checks](./contributing.md#running-tests) and keeps the output. The
-   reviewer repeats those that matter most. A readiness report says what
-   would ship and what is open. It contains no commands for releasing.
+1. **Check that it is ready.** All [checks](./contributing.md#running-tests)
+   have passed in CI on the commit that would ship, and the implementer has
+   shown each new test failing without its fix. The reviewer reads the code
+   and that evidence. A readiness report says what would ship and what is
+   open. It contains no commands for releasing.
 2. **Push the code** and wait for CI. This gives the size of the Worker
    before the version changes.
 3. **Change the version and write the changelog entry**, as a separate

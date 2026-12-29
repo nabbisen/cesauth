@@ -138,7 +138,10 @@ reuse them:
 
 ## 10. Required tests and evidence
 
-The full gate set as runnable commands with output redirection:
+The implementer runs locally what the change touches, both scripts and the
+planted failures; CI on the pushed commit is the full run
+(`docs/src/expert/contributing.md`, "Using the local machine"). Name that
+commit in the report. The full gate set, to pick from:
 
 **Quote these commands literally in the handoff. Never write "the full set from
 RFC NNN's §10, unchanged".** A cross-reference to a command is an invitation to
