@@ -3,7 +3,8 @@
 For developers who want their application to sign users in with cesauth.
 
 **Read [Known limitations](./known-limitations.md) first.** Some of them
-affect every application, for example a user's first sign-in.
+affect every application, for example that a client's `allowed_scopes` are
+not enforced.
 
 ## In short
 

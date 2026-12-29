@@ -44,7 +44,7 @@ Also look at [Cloudflare's status page](https://www.cloudflarestatus.com).
 | It started with the last deploy | `wrangler rollback`, unless that release applied a migration. Then see [A bad deploy](./disaster-recovery.md#a-bad-deploy). |
 | The log names a missing or invalid variable | Correct `wrangler.toml` and deploy. An idle timeout longer than `REFRESH_TOKEN_TTL_SECS` causes this. |
 | `no such table` or `no such column` | A migration was not applied: `wrangler d1 migrations apply cesauth --remote` |
-| A Rust panic, or "your Worker's code had hung" | A bug. Keep the tail output and report it. For `/userinfo` and `/introspect`, see [Known limitations](../known-limitations.md#signing-in). |
+| A Rust panic, or "your Worker's code had hung" | A bug. Keep the tail output and report it. |
 | Cloudflare has an incident | Wait, and tell your users. |
 
 ## Everyone was signed out
@@ -91,9 +91,6 @@ or API shows or clears the counter.
 If they lost their authenticator app, see
 [A user lost their phone](./totp.md#a-user-lost-their-phone). If they lost
 their only passkey, they can use a magic link and register a new one.
-
-If it fails only through an application and only the first time, that is a
-[known limitation](../known-limitations.md#signing-in).
 
 ## Mail does not arrive
 

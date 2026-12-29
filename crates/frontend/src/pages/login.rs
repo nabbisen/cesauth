@@ -14,7 +14,9 @@
 //! 2. **Email code (fallback)** — standard `<form method="POST"
 //!    action="/magic-link/request">` submission.  The server response
 //!    (the OTP input page) is rendered by the existing string template
-//!    until that page is migrated in v0.79.6.
+//!    until that page is migrated in v0.79.6.  A form post needs a CSRF
+//!    token: the page gets it, with its cookie, from `/login.json`, and the
+//!    button stays disabled until it has arrived.
 //!
 //! ## Notes on WebAuthn interop
 //!
@@ -26,6 +28,7 @@
 //! - Handles `ArrayBuffer` ↔ base64url conversion in JS (natural)
 //! - Keeps the binary serialisation concern out of Rust/WASM
 
+use cesauth_core::i18n::{lookup, Locale, MessageKey};
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
@@ -73,6 +76,20 @@ async fn call_passkey_js() -> Result<(), String> {
         })
 }
 
+// ─── CSRF token for the email form ───────────────────────────────────────────
+
+#[derive(Clone, serde::Deserialize)]
+struct CsrfData { csrf_token: String }
+
+/// `None` if the token could not be loaded.
+async fn fetch_csrf_token() -> Option<String> {
+    let resp = gloo_net::http::Request::get("/login.json")
+        .header("Accept", "application/json")
+        .send().await.ok()?;
+    if resp.status() != 200 { return None; }
+    resp.json::<CsrfData>().await.ok().map(|d| d.csrf_token)
+}
+
 // ─── Component ───────────────────────────────────────────────────────────────
 
 /// Login page (`/` and `/login`).
@@ -81,6 +98,9 @@ pub fn Login() -> impl IntoView {
     // Passkey button state: None = idle, Some(Err) = error shown.
     let (passkey_error, set_passkey_error) = signal(Option::<String>::None);
     let (passkey_busy,  set_passkey_busy)  = signal(false);
+
+    let csrf = LocalResource::new(fetch_csrf_token);
+    let csrf_token = move || csrf.get().flatten();
 
     let on_passkey_click = move |_| {
         set_passkey_error.set(None);
@@ -145,7 +165,18 @@ pub fn Login() -> impl IntoView {
                     // Regular HTML form POST — the server responds with
                     // the OTP input page (still served by the existing
                     // string template until v0.79.6).
+                    {move || matches!(csrf.get(), Some(None)).then(|| view! {
+                        <p role="alert" class="form-error">
+                            {lookup(MessageKey::FetchFailed, Locale::En)}
+                        </p>
+                    })}
+
                     <form method="POST" action="/magic-link/request">
+                        <input
+                            type="hidden"
+                            name="csrf"
+                            value=move || csrf_token().unwrap_or_default()
+                        />
                         <label for="email">"Email address"</label>
                         <input
                             id="email"
@@ -156,7 +187,9 @@ pub fn Login() -> impl IntoView {
                             inputmode="email"
                             placeholder="you@example.com"
                         />
-                        <button type="submit">"Send sign-in code"</button>
+                        <button type="submit" disabled=move || csrf_token().is_none()>
+                            "Send sign-in code"
+                        </button>
                     </form>
                 </section>
             </div>

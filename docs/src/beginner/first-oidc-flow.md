@@ -84,11 +84,6 @@ AUTH_CODE=$(printf %s "$LOCATION" | sed -E 's/.*[?&]code=([^&]+).*/\1/')
 
 An application must check here that `state` is what it sent.
 
-> **Signing in at this point does not work yet.** If the user has no session
-> and signs in during the flow, the code they get is refused in step 4. See
-> [Known limitations](../known-limitations.md#signing-in). That is why this
-> chapter signs in first.
-
 ## Step 4: Exchange the code for tokens
 
 The code is valid for one minute and only once:

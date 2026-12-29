@@ -16,6 +16,7 @@ mod userinfo;
 pub use userinfo::handler as userinfo_handler;
 
 pub use authorize::authorize;
+pub(crate) use authorize::build_redirect;
 pub use discovery::discovery;
 pub use introspect::handler as introspect;
 pub use jwks::jwks;

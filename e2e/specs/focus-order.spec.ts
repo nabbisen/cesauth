@@ -34,13 +34,18 @@ import { PUBLIC_ROUTES, gotoMounted } from './support';
 for (const route of PUBLIC_ROUTES) {
   test(`keyboard reaches every control in document order: ${route}`, async ({ page }) => {
     await gotoMounted(page, route);
+    // The email form's button is disabled, so not focusable, until the
+    // form has its CSRF token.
+    await expect(page.locator('form button[type="submit"]')).toBeEnabled();
 
     // Document order, as the browser sees it. No explicit tabindex is used on
     // this page, so DOM order is tab order — which is the property worth
     // holding: a positive tabindex anywhere would reorder it invisibly.
     const expected = await page.evaluate(() =>
       Array.from(
-        document.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea'),
+        document.querySelectorAll<HTMLElement>(
+          'a[href], button, input:not([type="hidden"]), select, textarea',
+        ),
       ).map((el) => {
         const t = el.getAttribute('type');
         return el.tagName.toLowerCase() + (t ? `[${t}]` : '');

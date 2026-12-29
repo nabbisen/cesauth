@@ -49,6 +49,7 @@ use cesauth_core::oidc::introspect::{IntrospectInput, TokenTypeHint};
 use cesauth_core::ports::repo::SigningKeyRepository;
 use cesauth_core::service::introspect::introspect_token;
 use time::OffsetDateTime;
+use cesauth_core::jwt::decode_public_key;
 use worker::{Request, Response, Result, RouteContext};
 
 use crate::audit::{self, EventKind};
@@ -170,18 +171,13 @@ pub async fn handler<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respon
     let active = key_repo.list_active().await
         .map_err(|_| worker::Error::RustError("signing key lookup failed".into()))?;
 
-    use base64::{Engine, engine::general_purpose::STANDARD};
-    // Decode b64-encoded public keys once. Filter out any
-    // malformed entries with a console warning rather than
-    // failing the whole request — a single garbled key in the
-    // active set shouldn't shadow the others. (In practice a
-    // malformed `public_key_b64` is itself a structural bug
-    // worth fixing, but we don't want it to take down
-    // introspection while we figure that out.)
-    let keys_raw: Vec<(String, Vec<u8>)> = active.iter()
-        .filter_map(|k| match STANDARD.decode(&k.public_key_b64) {
-            Ok(raw) => Some((k.kid.clone(), raw)),
-            Err(_)  => {
+    // Decode the registered keys once, leaving out any malformed one with a
+    // console warning: one garbled key in the active set must not take the
+    // others down with it.
+    let keys_raw: Vec<(String, [u8; 32])> = active.iter()
+        .filter_map(|k| match decode_public_key(&k.public_key_b64) {
+            Some(raw) => Some((k.kid.clone(), raw)),
+            None      => {
                 worker::console_warn!("introspect: malformed public_key_b64 for kid={}", k.kid);
                 None
             }

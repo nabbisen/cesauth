@@ -31,7 +31,6 @@
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use ed25519_dalek::{Signer, SigningKey, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::error::{CoreError, CoreResult};
 
@@ -112,6 +111,8 @@ impl JwtSigner {
 /// `expected_aud` is checked strictly (no wildcard).
 /// `leeway_secs` is clock-skew tolerance applied to `exp`
 /// (and `nbf` if present); 30s is the cesauth-wide default.
+/// `now_unix` is the caller's clock: `core` reads none, and
+/// `std`'s panics on the Worker.
 ///
 /// `public_key_raw` is the 32-byte Ed25519 public key (the
 /// JWK `x` field, base64-decoded). cesauth stores public
@@ -122,6 +123,7 @@ pub fn verify<C: DeserializeOwned>(
     expected_iss:   &str,
     expected_aud:   &str,
     leeway_secs:    u64,
+    now_unix:       i64,
 ) -> CoreResult<C> {
     // 1. Split into the three compact-serialization parts.
     let mut parts = token.splitn(4, '.');
@@ -189,17 +191,13 @@ pub fn verify<C: DeserializeOwned>(
         return Err(CoreError::JwtValidation("aud"));
     }
 
-    let now_secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|_| CoreError::JwtValidation("malformed"))?
-        .as_secs() as i64;
     let exp = meta.exp.ok_or(CoreError::JwtValidation("expired"))?;
-    if now_secs - (leeway_secs as i64) >= exp {
+    if now_unix - (leeway_secs as i64) >= exp {
         return Err(CoreError::JwtValidation("expired"));
     }
 
     if let Some(nbf) = meta.nbf {
-        if now_secs + (leeway_secs as i64) < nbf {
+        if now_unix + (leeway_secs as i64) < nbf {
             return Err(CoreError::JwtValidation("expired"));
         }
     }
@@ -221,11 +219,10 @@ pub fn verify<C: DeserializeOwned>(
 /// handler (`apply_introspection_audience_gate`, ADR-014 §Q1) is the
 /// canonical per-client audience policy point.
 ///
-/// **Only for `/introspect`.** All other JWT-consuming paths (future
-/// `/userinfo`, etc.) MUST use `verify(...)` with strict `aud` checking
-/// — those paths answer "is this token meant for me?" which IS an
-/// aud-equality question. Using this function outside introspection
-/// would silently accept tokens intended for a different audience.
+/// **For `/introspect` and `/userinfo` only**: both accept an access token
+/// issued to any client. A path that asks "is this token meant for me?" is
+/// asking about `aud` and MUST use `verify(...)`; this function would accept
+/// tokens intended for a different audience.
 ///
 /// `public_key_raw` is the 32-byte Ed25519 public key (JWK `x` field,
 /// base64-decoded). Verifies signature + `iss` + `exp` + `nbf`;
@@ -235,6 +232,7 @@ pub fn verify_for_introspect<C: DeserializeOwned>(
     public_key_raw: &[u8],
     expected_iss:   &str,
     leeway_secs:    u64,
+    now_unix:       i64,
 ) -> CoreResult<C> {
     // 1. Split into the three compact-serialization parts.
     let mut parts = token.splitn(4, '.');
@@ -292,16 +290,12 @@ pub fn verify_for_introspect<C: DeserializeOwned>(
         return Err(CoreError::JwtValidation("aud"));
     }
 
-    let now_secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|_| CoreError::JwtValidation("malformed"))?
-        .as_secs() as i64;
     let exp = meta.exp.ok_or(CoreError::JwtValidation("expired"))?;
-    if now_secs - (leeway_secs as i64) >= exp {
+    if now_unix - (leeway_secs as i64) >= exp {
         return Err(CoreError::JwtValidation("expired"));
     }
     if let Some(nbf) = meta.nbf {
-        if now_secs + (leeway_secs as i64) < nbf {
+        if now_unix + (leeway_secs as i64) < nbf {
             return Err(CoreError::JwtValidation("expired"));
         }
     }
@@ -474,7 +468,7 @@ mod tests {
         // exp = now + 3600 via sample_claims(3600)
         let claims = sample_claims(3600);
         let token = signer.sign(&claims).expect("sign");
-        let verified: AccessTokenClaims = verify(&token, &vk, "https://auth.example.com", "https://api.example.com", 0)
+        let verified: AccessTokenClaims = verify(&token, &vk, "https://auth.example.com", "https://api.example.com", 0, now_unix())
             .expect("verify must succeed for valid token");
         assert_eq!(verified.sub, "u-001");
         assert_eq!(verified.aud, "https://api.example.com");
@@ -487,7 +481,7 @@ mod tests {
         let claims = sample_claims(-7200);
         let token = signer.sign(&claims).expect("sign");
         // leeway = 0 → expired token must be rejected
-        let result: crate::error::CoreResult<AccessTokenClaims> = verify::<AccessTokenClaims>(&token, &vk, "https://auth.example.com", "https://api.example.com", 0);
+        let result: crate::error::CoreResult<AccessTokenClaims> = verify::<AccessTokenClaims>(&token, &vk, "https://auth.example.com", "https://api.example.com", 0, now_unix());
         assert!(result.is_err(), "expired token must fail verification");
     }
 
@@ -505,7 +499,7 @@ mod tests {
         let tampered = parts.join(".");
         // Still within validity window
         let now = 1_700_000_000i64;
-        let result: crate::error::CoreResult<AccessTokenClaims> = verify::<AccessTokenClaims>(&tampered, &vk, "https://auth.example.com", "https://api.example.com", 0);
+        let result: crate::error::CoreResult<AccessTokenClaims> = verify::<AccessTokenClaims>(&tampered, &vk, "https://auth.example.com", "https://api.example.com", 0, now_unix());
         assert!(result.is_err(), "tampered signature must fail verification");
     }
 
@@ -517,7 +511,7 @@ mod tests {
         let vk_wrong = *VerifyingKey::from(&sk2).as_bytes();
         let claims = sample_claims(3600);
         let token = signer.sign(&claims).expect("sign");
-        let result: crate::error::CoreResult<AccessTokenClaims> = verify::<AccessTokenClaims>(&token, &vk_wrong, "https://auth.example.com", "https://api.example.com", 0);
+        let result: crate::error::CoreResult<AccessTokenClaims> = verify::<AccessTokenClaims>(&token, &vk_wrong, "https://auth.example.com", "https://api.example.com", 0, now_unix());
         assert!(result.is_err(), "wrong verifying key must fail");
     }
 

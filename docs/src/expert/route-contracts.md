@@ -76,6 +76,7 @@ and "redirect" only after that.
 |---|---|---|---|---|---|---|---|
 | GET | `/` | Anonymous | none (read) | Leptos shell | server | n/a | N/A (GET) |
 | GET | `/login` | Anonymous | none (read) | Leptos shell | server | n/a | N/A (GET) |
+| GET | `/login.json` | Anonymous | none (read) | JSON (`csrf_token`), sets the CSRF cookie | n/a | n/a | N/A (GET) |
 | POST | `/logout` | Authenticated user | `session_revoked` | redirect | n/a | n/a | required (Origin check) |
 
 ## Admin — system console (`/admin/console`)

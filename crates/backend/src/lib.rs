@@ -62,17 +62,16 @@ pub use entrypoints::cloudflare::{ActiveSession, AuthChallenge, RateLimit, Refre
 /// Cloudflare Workers Cron Trigger entry point.
 ///
 /// Configured in `wrangler.toml` `[triggers]` with the schedule
-/// `0 4 * * *` (04:00 UTC daily). The handler dispatches to the
-/// anonymous-trial retention sweep — currently the only scheduled
-/// task. Future scheduled tasks (e.g. operational metric
-/// emission, expired-token cleanup at finer granularity) will
-/// branch on `event.cron()` to multiplex.
+/// `0 4 * * *` (04:00 UTC daily). That one trigger runs six jobs in order:
+/// the anonymous-trial and TOTP-enrolment sweep, audit-chain verification,
+/// the session-index audit, audit retention, session-index repair and the
+/// deletion sweep. A failure of one does not stop the others.
 ///
-/// Errors from the sweep are logged but never propagated. The
-/// scheduled handler returning an error to the runtime is
-/// effectively visible only in Cloudflare's invocation history;
-/// our `log.rs` channel + the audit trail give operators a more
-/// useful surface for "did the sweep run, what did it do".
+/// Errors are logged but never propagated. The scheduled handler returning
+/// an error to the runtime is effectively visible only in Cloudflare's
+/// invocation history; each job's pass is recorded through `cron_status`,
+/// which together with the logs and the audit trail gives operators a more
+/// useful surface for "did it run, what did it do".
 #[event(scheduled)]
 pub async fn scheduled(event: ScheduledEvent, env: Env, _ctx: ScheduleContext) {
     let cron = event.cron();
@@ -507,6 +506,7 @@ pub async fn fetch(req: Request, env: Env, ctx: Context) -> Result<Response> {
         // --- UI -------------------------------------------------------
         .get_async("/",         |req, ctx| async move { routes::ui::login(req, ctx).await })
         .get_async("/login",    |req, ctx| async move { routes::ui::login(req, ctx).await })
+        .get_async("/login.json", |req, ctx| async move { routes::ui::login_json(req, ctx).await })
         // --- Session management ---------------------------------------
         .post_async("/logout",  |req, ctx| async move { routes::session::logout(req, ctx).await })
         // --- Dev-only (guarded by WRANGLER_LOCAL=1) ------------------

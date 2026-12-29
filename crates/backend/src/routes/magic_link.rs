@@ -12,19 +12,16 @@
 //!   `/authorize` flow was parked as a `PendingAuthorize` challenge -
 //!   mint an `AuthCode` and 302 back to the client's `redirect_uri`.
 //!
-//! Rate limiting: both endpoints hit `RateLimitStore` with bucket keys
-//! scoped by (IP, email) so a single address cannot be used to flood
-//! one user's inbox, and a single IP cannot mass-request codes. When
+//! Rate limiting: both endpoints hit `RateLimitStore`, the request with a
+//! bucket per email address, so one inbox cannot be flooded, and the
+//! verification with a bucket per challenge handle. When
 //! the rate limiter escalates, we flip a KV flag that makes Turnstile
 //! mandatory on subsequent hits against the same bucket - honest users
 //! see zero challenges until something looks wrong.
 //!
-//! Mail delivery is intentionally abstracted away: in this handler we
-//! log the plaintext code into the audit sink (marked with a special
-//! `reason` so it's easy to filter) rather than actually sending email.
-//! A production deploy should replace that with an HTTP call to a
-//! transactional mail provider using the `MAGIC_LINK_MAIL_API_KEY`
-//! secret declared in `wrangler.toml`.
+//! Mail is delivered through the `MagicLinkMailer` port; the adapter is
+//! chosen from the environment (see `adapter::mailer`). The plaintext code
+//! is never written to the audit log.
 //!
 //! One submodule per handler. Shared state (rate-limit constants,
 //! Turnstile flag helpers) lives in this parent file.

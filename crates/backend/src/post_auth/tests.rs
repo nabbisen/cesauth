@@ -17,13 +17,6 @@ fn extract_pending_handle_present() {
     assert_eq!(extract_pending_handle(&h), Some("my-handle"));
 }
 
-#[test]
-fn url_encode_component_encodes_reserved() {
-    assert_eq!(url_encode_component("a b"), "a%20b");
-    assert_eq!(url_encode_component("a&b"), "a%26b");
-    assert_eq!(url_encode_component("ABCxyz-._~0"), "ABCxyz-._~0");
-}
-
 // =====================================================================
 // TOTP gate cookie (__Host-cesauth_totp). v0.29.0+.
 // =====================================================================

@@ -1,7 +1,7 @@
 //! UI routes.
 //!
-//! Exactly one endpoint right now: `GET /` and `GET /login`, which both
-//! render the login page. Kept in its own module so that adding more
+//! `GET /` and `GET /login`, which both render the login page, and
+//! `GET /login.json`, which gives that page its CSRF token. Kept in its own module so that adding more
 //! pages later (error, post-verify landing, admin console) is a matter
 //! of dropping a new handler here rather than touching route plumbing.
 //!
@@ -16,6 +16,8 @@
 
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::csrf;
+
 
 /// `GET /` and `GET /login` — Leptos shell for the login page.
 ///
@@ -25,4 +27,14 @@ pub async fn login<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     crate::routes::leptos_shell::leptos_html_shell(
         &req, &ctx.env, "Sign in — cesauth", cesauth_core::i18n::Locale::En,
     ).await
+}
+
+/// `GET /login.json` — `{ csrf_token }` and the matching cookie, for the
+/// email form on the login page.
+pub async fn login_json<D>(_req: Request, _ctx: RouteContext<D>) -> Result<Response> {
+    let (token, cookie) = csrf::mint_csrf()?;
+    let mut resp = Response::from_json(&serde_json::json!({ "csrf_token": token }))?;
+    csrf::attach_csrf_cookie(&mut resp, &cookie);
+    let _ = resp.headers_mut().set("cache-control", "no-store");
+    Ok(resp)
 }

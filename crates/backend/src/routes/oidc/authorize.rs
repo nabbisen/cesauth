@@ -215,7 +215,7 @@ async fn read_active_session(
 /// Build the 302 `Location` URL for a successful authorize. Preserves
 /// any existing query in `redirect_uri` by picking `?` vs `&` correctly,
 /// and percent-encodes `state` (clients pass arbitrary strings).
-fn build_redirect(redirect_uri: &str, code: &str, state: Option<&str>) -> String {
+pub(crate) fn build_redirect(redirect_uri: &str, code: &str, state: Option<&str>) -> String {
     let sep = if redirect_uri.contains('?') { '&' } else { '?' };
     let mut out = format!("{redirect_uri}{sep}code={code}");
     if let Some(s) = state {
@@ -251,3 +251,6 @@ fn url_encode_component(s: &str) -> String {
     }
     out
 }
+
+#[cfg(test)]
+mod tests;

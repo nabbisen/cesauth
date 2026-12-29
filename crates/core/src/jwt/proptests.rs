@@ -12,6 +12,9 @@ use ed25519_dalek::{SigningKey, VerifyingKey};
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+/// The clock the properties verify against; well before every `exp` here.
+const NOW: i64 = 1_700_000_000;
+
 /// Build a test `JwtSigner` from a fixed 32-byte seed.
 fn signer_from_seed(seed: [u8; 32]) -> (JwtSigner, VerifyingKey) {
     let sk = SigningKey::from_bytes(&seed);
@@ -68,9 +71,8 @@ proptest! {
             vk.as_bytes(),
             "https://cesauth.test",
             &aud,
-            // Leeway: large so exp=9_999_999_999 always passes
-            // regardless of wall-clock time in CI.
-            999_999_999,
+            30,
+            NOW,
         ).expect("verify");
 
         prop_assert_eq!(&decoded.sub,   &original.sub);
@@ -100,7 +102,7 @@ proptest! {
 
         let tampered = String::from_utf8_lossy(&bytes).into_owned();
         let result = verify::<AccessTokenClaims>(
-            &tampered, vk.as_bytes(), "https://cesauth.test", "client1", 999_999_999,
+            &tampered, vk.as_bytes(), "https://cesauth.test", "client1", 30, NOW,
         );
         prop_assert!(
             result.is_err(),
@@ -126,7 +128,7 @@ proptest! {
         let token = signer_a.sign(&claims).expect("sign with key A");
 
         let result = verify::<AccessTokenClaims>(
-            &token, vk_b.as_bytes(), "https://cesauth.test", "aud1", 999_999_999,
+            &token, vk_b.as_bytes(), "https://cesauth.test", "aud1", 30, NOW,
         );
         prop_assert!(
             result.is_err(),

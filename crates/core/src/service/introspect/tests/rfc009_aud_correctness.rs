@@ -77,3 +77,26 @@ async fn introspect_response_aud_reflects_token_aud_claim() {
     assert!(resp.active);
     assert_eq!(resp.aud.as_deref(), Some("resource-server-A"));
 }
+
+/// Expiry is judged by the time the caller passes in: `core` reads no clock,
+/// and `std`'s panics on the Worker.
+#[tokio::test]
+async fn access_token_expiry_follows_the_callers_clock() {
+    let (sk, vk) = keypair_from_seed(1);
+    let pub_bytes = vk.to_bytes();
+    let keys = vec![crate::oidc::introspect::IntrospectionKey {
+        kid: "k1", public_key_raw: &pub_bytes,
+    }];
+    let store = StubFamilyStore::default();
+    let mut claims = make_claims();
+    claims.exp = 1_000;
+    let token = sign_access_token(&sk, "k1", &claims);
+
+    for (now_unix, active) in [(900, true), (2_000, false)] {
+        let resp = introspect_token(
+            &store, &keys, ISS, 30,
+            &IntrospectInput { token: &token, hint: None, now_unix, refresh_lifetime: super::test_lifetime() },
+        ).await.unwrap();
+        assert_eq!(resp.active, active, "at {now_unix}");
+    }
+}

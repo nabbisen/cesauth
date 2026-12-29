@@ -12,8 +12,8 @@ every single route with its audit event and CSRF rule.
 | GET | `/authorize` | Start signing a user in |
 | POST | `/token` | Exchange a code; refresh |
 | POST | `/revoke` | Revoke a refresh token (RFC 7009) |
-| POST | `/introspect` | Check a token (RFC 7662). Confidential clients only. [Limited](../known-limitations.md#signing-in). |
-| GET, POST | `/userinfo` | Claims of the user. [Does not work yet.](../known-limitations.md#signing-in) |
+| POST | `/introspect` | Check a token (RFC 7662). Confidential clients only. |
+| GET, POST | `/userinfo` | Claims of the user. |
 
 See [Integrating an application](../integrating.md).
 

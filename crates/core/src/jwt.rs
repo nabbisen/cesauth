@@ -6,12 +6,15 @@
 //!   surface for alg confusion (RFC 8725 §3.1).
 //! * The private key lives in Workers Secrets and is loaded into
 //!   [`signer::JwtSigner`] at startup.
-//! * Public keys are published via `/jwks.json` (see `claims::Jwk`).
+//! * Public keys are published via `/jwks.json` (see `claims::Jwk`) and
+//!   read by [`public_key`].
 
 pub mod claims;
+pub mod public_key;
 pub mod signer;
 
 pub use claims::{AccessTokenClaims, IdTokenClaims, Jwk, JwksDocument};
+pub use public_key::{decode_public_key, encode_public_key};
 pub use signer::{JwtSigner, verify_for_introspect};
 
 #[cfg(test)]

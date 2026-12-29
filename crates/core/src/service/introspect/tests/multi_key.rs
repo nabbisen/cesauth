@@ -83,14 +83,8 @@ pub(super) fn make_claims() -> TestAccessClaims {
         scope: "openid email".into(),
         jti:   "jti_abc".into(),
         iat:   100,
-        // exp is checked against *system clock* by
-        // `verify`'s Validation (jsonwebtoken doesn't
-        // let us pin "now" — leeway is the only knob).
-        // Set to year 4001 so these tests don't need
-        // to be revisited in any reasonable future.
-        // (`introspect_token`'s `now_unix` parameter
-        // controls only the refresh-token freshness
-        // check; access-token exp is current-time-based.)
+        // Judged against `IntrospectInput::now_unix`. Far in the future so
+        // that only the tests about expiry have to think about it.
         exp:   64_060_588_800,
     }
 }

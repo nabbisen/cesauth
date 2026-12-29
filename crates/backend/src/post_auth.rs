@@ -22,7 +22,6 @@
 //! guessed a handle for", which is no worse than they could do by
 //! guessing the handle directly.
 
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use cesauth_cf::ports::store::CloudflareAuthChallengeStore;
 use cesauth_core::ports::store::{
     ActiveSessionStore, AuthChallengeStore, AuthMethod, Challenge, SessionState,
@@ -34,6 +33,7 @@ use time::OffsetDateTime;
 use worker::{Env, Response, Result};
 
 use crate::config::{Config, load_session_cookie_key};
+use crate::routes::oidc::build_redirect;
 
 /// Short-lived pending-authorize cookie. Unsigned: see module docs.
 pub const PENDING_COOKIE_NAME: &str = "__Host-cesauth_pending";
@@ -375,23 +375,9 @@ pub(crate) async fn complete_auth_post_gate(
             store.put(&code, &code_chal).await
                 .map_err(|_| worker::Error::RustError("auth-code store failed".into()))?;
 
-            // Build redirect URL. We append `code` and `state`;
-            // anything already in the client's `redirect_uri` is
-            // preserved because we use `?` / `&` correctly.
-            let sep = if ar.redirect_uri.contains('?') { '&' } else { '?' };
-            let mut location = format!(
-                "{}{}code={}",
-                ar.redirect_uri,
-                sep,
-                URL_SAFE_NO_PAD.encode(code.as_str().as_bytes())
-            );
-            // We URL-encode `state` since clients are known to pass
-            // strings that contain '&' or '#'.
-            if let Some(s) = ar.state.as_deref() {
-                location.push('&');
-                location.push_str("state=");
-                location.push_str(&url_encode_component(s));
-            }
+            // The same builder as `/authorize` for a signed-in user: the
+            // code goes out exactly as it was stored.
+            let location = build_redirect(&ar.redirect_uri, code.as_str(), ar.state.as_deref());
 
             // 302 with both Set-Cookie headers. Multiple Set-Cookie is
             // required to be sent as separate headers; worker::Headers
@@ -431,22 +417,6 @@ pub(crate) async fn complete_auth_post_gate(
             Ok(resp)
         }
     }
-}
-
-/// Minimal percent-encoding for the fragment of a URL's query we
-/// build. We do NOT use `url::form_urlencoded::byte_serialize`
-/// directly because it uses `+` for spaces, which some clients parse
-/// strictly - RFC 3986 `%20` is safer in a query string component.
-fn url_encode_component(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for b in s.as_bytes() {
-        match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9'
-            | b'-' | b'_' | b'.' | b'~' => out.push(*b as char),
-            _ => out.push_str(&format!("%{b:02X}")),
-        }
-    }
-    out
 }
 
 #[derive(Debug)]

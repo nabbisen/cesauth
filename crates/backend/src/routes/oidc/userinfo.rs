@@ -20,15 +20,13 @@
 //!
 //! - 401 with `WWW-Authenticate: Bearer error="invalid_token"` for any
 //!   token validation failure (absent, expired, malformed, wrong issuer).
-//! - 403 for a valid token from a client that lacks `openid` scope
-//!   (OIDC Core §5.3.3 — technically the endpoint MAY also 403 here,
-//!   but we choose to do so for defence in depth).
 
 use cesauth_cf::ports::repo::{CloudflareSigningKeyRepository, CloudflareUserRepository};
 use cesauth_core::jwt::claims::AccessTokenClaims;
+use cesauth_core::jwt::decode_public_key;
 use cesauth_core::oidc::userinfo::build_userinfo_claims;
 use cesauth_core::ports::repo::{SigningKeyRepository, UserRepository};
-use base64::{Engine, engine::general_purpose::STANDARD};
+use time::OffsetDateTime;
 use worker::{Request, Response, Result, RouteContext};
 
 use crate::config::Config;
@@ -53,24 +51,25 @@ pub async fn handler<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> 
         Err(_) => return Response::error("service temporarily unavailable", 503),
     };
 
-    // Decode each key from base64, then try verify_for_introspect (4-arg form).
-    // Same pattern as routes/oidc/introspect.rs — skip malformed keys with a
-    // console warning rather than failing the whole request.
-    let keys_raw: Vec<Vec<u8>> = keys.iter()
-        .filter_map(|k| match STANDARD.decode(&k.public_key_b64) {
-            Ok(raw) => Some(raw),
-            Err(_)  => {
+    // Decode each registered key, then try them in turn. As in
+    // routes/oidc/introspect.rs, a malformed key is skipped with a console
+    // warning rather than failing the whole request.
+    let keys_raw: Vec<[u8; 32]> = keys.iter()
+        .filter_map(|k| match decode_public_key(&k.public_key_b64) {
+            Some(raw) => Some(raw),
+            None      => {
                 worker::console_warn!("userinfo: malformed public_key_b64 for kid={}", k.kid);
                 None
             }
         })
         .collect();
 
+    let now = OffsetDateTime::now_utc().unix_timestamp();
     let claims: AccessTokenClaims = {
         let mut verified = None;
         for raw in &keys_raw {
             if let Ok(c) = cesauth_core::jwt::verify_for_introspect::<AccessTokenClaims>(
-                &token, raw, &cfg.issuer, 30,
+                &token, raw, &cfg.issuer, 30, now,
             ) {
                 verified = Some(c);
                 break;

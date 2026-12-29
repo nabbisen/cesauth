@@ -23,11 +23,6 @@ Set `PATH` in this terminal, as in
 The browser app was not built, or JavaScript is off. Run
 `make build-frontend` and restart.
 
-## Signing in with an address in the browser fails
-
-This is a [known limitation](../known-limitations.md#signing-in). Use the
-[curl walkthrough](./first-oidc-flow.md).
-
 ## `/__dev/audit` gives 404, or no code is printed
 
 `.dev.vars` must contain `WRANGLER_LOCAL="1"` exactly. Restart
@@ -44,8 +39,6 @@ cookie is missing. Fetch both again, as in
 - More than a minute has passed since `/authorize`.
 - The code was already used, also by an attempt that failed.
 - `redirect_uri` or the verifier is not the one that belongs to the code.
-- The user signed in during the flow; see
-  [Known limitations](../known-limitations.md#signing-in).
 
 ## `/token` gives `invalid_client`
 

@@ -87,7 +87,7 @@ where
     for kind in order {
         let result = match kind {
             TokenKind::Access => {
-                introspect_access(keys, iss, leeway_secs, input.token).await
+                introspect_access(keys, iss, leeway_secs, input.now_unix, input.token).await
             }
             TokenKind::Refresh => {
                 introspect_refresh(families, input.token, input.now_unix, &input.refresh_lifetime).await
@@ -234,6 +234,7 @@ async fn introspect_access(
     keys:        &[IntrospectionKey<'_>],
     iss:         &str,
     leeway_secs: u64,
+    now_unix:    i64,
     token:       &str,
 ) -> CoreResult<Option<IntrospectionResponse>> {
     if keys.is_empty() {
@@ -249,7 +250,7 @@ async fn introspect_access(
     if let Some(presented_kid) = extract_kid(token) {
         if let Some(matched) = keys.iter().find(|k| k.kid == presented_kid) {
             if let Ok(claims) = verify_for_introspect::<AccessTokenClaims>(
-                token, matched.public_key_raw, iss, leeway_secs,
+                token, matched.public_key_raw, iss, leeway_secs, now_unix,
             ) {
                 return Ok(Some(IntrospectionResponse::active_access(
                     claims.scope, claims.cid, claims.sub, claims.jti, claims.iat, claims.exp,
@@ -271,7 +272,7 @@ async fn introspect_access(
     // successful verification.
     for k in keys {
         if let Ok(claims) = verify_for_introspect::<AccessTokenClaims>(
-            token, k.public_key_raw, iss, leeway_secs,
+            token, k.public_key_raw, iss, leeway_secs, now_unix,
         ) {
             return Ok(Some(IntrospectionResponse::active_access(
                 claims.scope, claims.cid, claims.sub, claims.jti, claims.iat, claims.exp,

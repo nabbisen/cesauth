@@ -9,9 +9,8 @@ list to confirm against, and the [runbook](./runbook.md) is the page for
 day-to-day operation.
 
 > **Read [Known limitations](../known-limitations.md) first.** Some
-> flows do not work in the current release, including parts of browser
-> sign-in and `/userinfo`. Decide whether they block you before you
-> provision anything.
+> functions are missing or do not work in the current release. Decide
+> whether they block you before you provision anything.
 >
 > Deploying also means accepting the
 > [terms of use](https://github.com/nabbisen/cesauth/blob/main/TERMS_OF_USE.md),

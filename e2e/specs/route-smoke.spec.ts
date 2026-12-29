@@ -63,8 +63,15 @@ test('/ and /login render the same document', async ({ page }) => {
 
   for (const route of PUBLIC_ROUTES) {
     await gotoMounted(page, route);
+    // The email form's CSRF token is new on every load: wait for it, then
+    // leave its value out of the comparison.
+    await expect(page.locator('form button[type="submit"]')).toBeEnabled();
     rendered.push(
-      await page.evaluate(() => document.getElementById('root')!.innerHTML),
+      await page.evaluate(() => {
+        const root = document.getElementById('root')!.cloneNode(true) as HTMLElement;
+        root.querySelector('input[name="csrf"]')!.setAttribute('value', '');
+        return root.innerHTML;
+      }),
     );
   }
 

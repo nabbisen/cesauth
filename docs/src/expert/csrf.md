@@ -47,8 +47,8 @@ another tab can fail; reloading fixes it.
 If random numbers cannot be generated, the page fails. It never falls back
 to a predictable token.
 
-`GET /login` does not set this cookie, which is why the
-[email form fails today](../known-limitations.md#signing-in).
+The sign-in page gets its cookie and token from `GET /login.json`, for the
+email form.
 
 ## Scripts and `curl`
 
