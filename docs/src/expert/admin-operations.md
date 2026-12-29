@@ -57,9 +57,9 @@ Users ask for it themselves on `/me/security`. The account is deleted 30
 days later by the daily task. Until then the user can cancel it on
 `/me/security`. In the tenant's area,
 `/admin/t/<slug>/deletion-requests`, it can be cancelled or carried out at
-once by someone with the permission `user:delete`. `role-tenant-admin` does
-not have it; `role-system-admin`, [given](#give-a-role) for the tenant,
-does.
+once by someone with the permission `user:delete`; only they see the two
+buttons. `role-tenant-admin` does not have it; `role-system-admin`,
+[given](#give-a-role) for the tenant by the operator, does.
 
 | Removed | Kept |
 |---|---|
@@ -145,9 +145,9 @@ itself: add `"expires_at"` in Unix seconds.
 The token works only in that tenant's area. What the person may do there
 comes from the assignment in step 2, not from the token's role.
 
-> A person who may give roles in a tenant can give any role there, including
-> `role-system-admin`, to themselves as well. Treat a tenant administrator as
-> someone with every permission in that tenant.
+In the tenant's area, a person can give or revoke a role only if they hold
+every permission in it for that tenant themselves, and never an assignment of
+scope `system`.
 
 ## Invitations
 

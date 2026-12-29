@@ -10,12 +10,13 @@
 //!   pre-filled with the current tenant's id and not editable.
 //!   This prevents a tenant admin from typing in a different
 //!   tenant's id and granting against it.
-//! - Visible roles come from the tenant's role catalog
-//!   (`RoleRepository::list_visible_to_tenant`).
+//! - The roles offered are those the person could give; the route handler
+//!   picks them. With none, the page says so and has no form.
 
 use crate::escape;
 use cesauth_core::admin::types::AdminPrincipal;
 use cesauth_core::authz::types::Role;
+use cesauth_core::i18n::{lookup, Locale, MessageKey};
 use cesauth_core::routes::tenant_admin as routes;
 use cesauth_core::tenancy::types::Tenant;
 use cesauth_core::types::User;
@@ -44,6 +45,25 @@ pub fn grant_form(
         .unwrap_or(&input.subject_user.id);
     let title = format!("Grant role to user: {}", user_label);
     let role_options = render_role_options(input.available_roles, input.role_id);
+    if input.available_roles.is_empty() {
+        let body = format!(
+            r##"<p><a href="{back_url}">← Back to user's role assignments</a></p>
+{error}
+<p class="muted">{none}</p>"##,
+            back_url = escape(&routes::user_role_assignments(&tenant.slug, &input.subject_user.id)),
+            error    = render_error(input.error),
+            none     = escape(lookup(MessageKey::RoleGrantNoneAvailable, Locale::En)),
+        );
+        return tenant_admin_frame(
+            &title,
+            &tenant.slug,
+            &tenant.display_name,
+            principal.role,
+            principal.name.as_deref(),
+            TenantAdminTab::UserRoleAssignments,
+            &body,
+        );
+    }
     let body = format!(
         r##"<p><a href="{back_url}">← Back to user's role assignments</a></p>
 {error}
@@ -192,9 +212,6 @@ pub fn preview_page(
 }
 
 fn render_role_options(roles: &[Role], selected: &str) -> String {
-    if roles.is_empty() {
-        return r#"<option value="" disabled>(no roles available)</option>"#.into();
-    }
     let mut out = String::new();
     if selected.is_empty() {
         out.push_str(r#"<option value="" disabled selected>Select a role…</option>"#);

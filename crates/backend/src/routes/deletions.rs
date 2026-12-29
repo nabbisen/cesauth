@@ -326,8 +326,9 @@ pub async fn admin_list<D>(req: Request, ctx: RouteContext<D>) -> Result<Respons
     let csrf_token = crate::csrf::mint()
         .map_err(|_| worker::Error::RustError("csrf rng failed".into()))?;
 
+    let aff = gate::build_affordances(&ctx_ta, &ctx).await?;
     let mut resp = render::html_response(|| cesauth_frontend::tenant_admin::deletions::deletion_requests_page(
-        &ctx_ta.principal, &ctx_ta.tenant, &requests, now, &csrf_token,
+        &ctx_ta.principal, &ctx_ta.tenant, &requests, now, &csrf_token, &aff,
     ))?;
     resp.headers_mut().append("set-cookie", &crate::csrf::set_cookie_header(&csrf_token)).ok();
     Ok(resp)

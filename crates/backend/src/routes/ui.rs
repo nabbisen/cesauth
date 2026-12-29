@@ -31,10 +31,24 @@ pub async fn login<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
 
 /// `GET /login.json` — `{ csrf_token }` and the matching cookie, for the
 /// email form on the login page.
-pub async fn login_json<D>(_req: Request, _ctx: RouteContext<D>) -> Result<Response> {
-    let (token, cookie) = csrf::mint_csrf()?;
+///
+/// A token the browser already holds is returned as it is, with no new
+/// cookie, so that opening a second sign-in tab does not break the form in
+/// the first. The `__Host-` prefix keeps another host from planting one.
+pub async fn login_json<D>(req: Request, _ctx: RouteContext<D>) -> Result<Response> {
+    let cookies = req.headers().get("cookie").ok().flatten().unwrap_or_default();
+    let held = csrf::extract_from_cookie_header(&cookies).filter(|t| csrf::is_well_formed(t));
+    let (token, new_cookie) = match held {
+        Some(token) => (token.to_owned(), None),
+        None        => {
+            let (token, cookie) = csrf::mint_csrf()?;
+            (token, Some(cookie))
+        }
+    };
     let mut resp = Response::from_json(&serde_json::json!({ "csrf_token": token }))?;
-    csrf::attach_csrf_cookie(&mut resp, &cookie);
+    if let Some(cookie) = new_cookie {
+        csrf::attach_csrf_cookie(&mut resp, &cookie);
+    }
     let _ = resp.headers_mut().set("cache-control", "no-store");
     Ok(resp)
 }

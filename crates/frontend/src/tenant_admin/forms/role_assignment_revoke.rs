@@ -16,6 +16,8 @@ pub struct RevokeInput<'a> {
     pub assignment:   &'a RoleAssignment,
     pub subject_user: &'a User,
     pub role_label:   &'a str,
+    /// Why this person may not revoke the assignment. With it, the page
+    /// shows the assignment and no button.
     pub error:        Option<&'a str>,
     pub csrf:         &'a str,
 }
@@ -28,6 +30,23 @@ pub fn form_page(
     let user_label = input.subject_user.display_name.as_deref()
         .unwrap_or(&input.subject_user.id);
     let title = format!("Revoke role from: {}", user_label);
+    let revoke = if input.error.is_some() {
+        String::new()
+    } else {
+        format!(
+            r##"<section aria-label="Revoke form">
+  <form method="post" action="{action_url}">
+    <p class="muted">After revoke, the user immediately loses any access this assignment granted.
+       Other assignments at broader scopes may continue to grant access.</p>
+    <input type="hidden" name="csrf" value="{csrf}">
+    <p><button type="submit">Preview revoke</button></p>
+  </form>
+</section>"##,
+            // RFC 108 escape contract.
+            action_url = escape(&routes::role_assignment_delete(&tenant.slug, &input.assignment.id)),
+            csrf       = escape(input.csrf),
+        )
+    };
     let body = format!(
         r##"<p><a href="{back_url}">← Back to user's role assignments</a></p>
 {error}
@@ -38,23 +57,14 @@ pub fn form_page(
     <tr><th scope="row">Scope</th><td>{scope}</td></tr>
   </tbody></table>
 </section>
-<section aria-label="Revoke form">
-  <form method="post" action="{action_url}">
-    <p class="muted">After revoke, the user immediately loses any access this assignment granted.
-       Other assignments at broader scopes may continue to grant access.</p>
-    <input type="hidden" name="csrf" value="{csrf}">
-    <p><button type="submit">Preview revoke</button></p>
-  </form>
-</section>"##,
+{revoke}"##,
         // RFC 108 escape contract.
-        back_url   = escape(&routes::user_role_assignments(&tenant.slug, &input.subject_user.id)),
-        action_url = escape(&routes::role_assignment_delete(&tenant.slug, &input.assignment.id)),
+        back_url = escape(&routes::user_role_assignments(&tenant.slug, &input.subject_user.id)),
         uid   = escape(&input.subject_user.id),
         uname = escape(user_label),
         role  = escape(input.role_label),
         scope = render_scope_inline(&input.assignment.scope),
         error = render_error(input.error),
-        csrf  = escape(input.csrf),
     );
     tenant_admin_frame(
         &title,

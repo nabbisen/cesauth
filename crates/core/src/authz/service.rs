@@ -313,6 +313,60 @@ where
     Ok(out)
 }
 
+// ---------------------------------------------------------------------
+// Which roles a person may hand out
+// ---------------------------------------------------------------------
+
+/// The roles `granter` may give, or take away, inside one tenant.
+///
+/// A role qualifies if it is visible to the tenant and the granter holds
+/// **every** permission in it at the tenant's scope. So nobody can give,
+/// to themselves or to anybody else, more than they already have.
+///
+/// The check is at the tenant's scope even when the assignment is for an
+/// organization, group or user of that tenant: [`scope_covers`] compares
+/// ids only, so asking at the narrower scope would refuse a tenant
+/// administrator their own organizations. The caller must still make sure
+/// that the target of the assignment belongs to the tenant.
+///
+/// A role without any permission qualifies, on purpose: giving it away
+/// gives nothing.
+///
+/// Returns `Err` on a storage failure, which the caller must treat as a
+/// refusal. A role of the granter's own that cannot be read counts as
+/// granting nothing.
+pub async fn grantable_roles<RA, RR>(
+    assignments: &RA,
+    roles:       &RR,
+    granter:     &crate::types::UserId,
+    tenant_id:   &str,
+    now_unix:    UnixSeconds,
+) -> PortResult<Vec<Role>>
+where
+    RA: RoleAssignmentRepository,
+    RR: RoleRepository,
+{
+    use std::collections::HashSet;
+
+    let visible = roles.list_visible_to_tenant(tenant_id).await?;
+
+    let scope = ScopeRef::Tenant { tenant_id };
+    let wanted: HashSet<&str> = visible.iter()
+        .flat_map(|r| r.permissions.iter().map(Permission::as_str))
+        .collect();
+    let queries: Vec<(&str, ScopeRef<'_>)> = wanted.into_iter().map(|p| (p, scope)).collect();
+    let outcomes = check_permissions_batch(assignments, roles, granter, &queries, now_unix).await?;
+    let held: HashSet<String> = queries.iter().zip(outcomes)
+        .filter(|(_, outcome)| outcome.is_allowed())
+        .map(|((permission, _), _)| (*permission).to_owned())
+        .collect();
+
+    // `all` over no permissions is true: the empty role, as above.
+    Ok(visible.into_iter()
+        .filter(|r| r.permissions.iter().all(|p| held.contains(p.as_str())))
+        .collect())
+}
+
 // ---------------------------------------------------------------------------
 // RFC 086 — authz/service.rs unit tests
 // ---------------------------------------------------------------------------

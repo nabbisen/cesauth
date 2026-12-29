@@ -345,3 +345,19 @@ fn a_longer_essence_sharing_the_json_prefix_is_not_json() {
 fn a_longer_essence_sharing_the_json_suffix_is_not_json() {
     assert!(!is_json_content_type(Some("xapplication/json")));
 }
+
+#[test]
+fn only_the_minted_form_is_well_formed() {
+    assert!(is_well_formed(&mint().expect("mint")));
+    assert!(is_well_formed("abcdefghijklmnopqrstuvwxyz-_0123"));
+    for bad in [
+        "",
+        "abcdefghijklmnopqrstuvwxyz-_012",   // 31
+        "abcdefghijklmnopqrstuvwxyz-_01234", // 33
+        "abcdefghijklmnopqrstuvwxyz\"<0123", // markup
+        "abcdefghijklmnopqrstuvwxyz+/0123",  // standard base64
+        "abcdefghijklmnopqrstuvwxyz\u{e9}0123",
+    ] {
+        assert!(!is_well_formed(bad), "{bad:?}");
+    }
+}

@@ -9,6 +9,7 @@ use cesauth_core::i18n::{lookup, Locale, MessageKey};
 use cesauth_core::routes::tenant_admin as routes;
 use cesauth_core::tenancy::types::Tenant;
 
+use super::affordances::Affordances;
 use super::frame::{tenant_admin_frame, TenantAdminTab};
 
 /// Render the deletion request queue for a tenant admin.
@@ -18,12 +19,16 @@ use super::frame::{tenant_admin_frame, TenantAdminTab};
 /// cookie — CSRF validation was unreachable, not merely unperformed. The
 /// caller now mints a real token, sets it as the cookie, and passes the
 /// same value here.
+///
+/// Cancel and execute are shown only with `aff.can_delete_user`, which the
+/// two routes require; without it the page says what happens instead.
 pub fn deletion_requests_page(
     principal: &AdminPrincipal,
     tenant:    &Tenant,
     requests:  &[DeletionRequest],
     now_unix:  i64,
     csrf:      &str,
+    aff:       &Affordances,
 ) -> String {
     let l = Locale::Ja; // admin is JA-only (ADR-013 / RFC 078)
 
@@ -54,7 +59,7 @@ pub fn deletion_requests_page(
                 "\u{2014}".to_owned()
             };
 
-            let actions = if req.status == DeletionStatus::Pending {
+            let actions = if req.status == DeletionStatus::Pending && aff.can_delete_user {
                 let cancel_btn      = escape(lookup(MessageKey::TenantDeletionCancelButton,  l));
                 let execute_btn     = escape(lookup(MessageKey::TenantDeletionExecuteButton, l));
                 let execute_confirm = escape(lookup(MessageKey::TenantDeletionExecuteConfirm, l));
@@ -90,8 +95,15 @@ pub fn deletion_requests_page(
             )
         }).collect::<Vec<_>>().join("\n");
 
+        let no_permission = if aff.can_delete_user {
+            String::new()
+        } else {
+            format!("<p class=\"muted\">{}</p>\n",
+                escape(lookup(MessageKey::TenantDeletionNoPermissionNotice, l)))
+        };
+
         format!(
-            "<table class=\"data-table\">\n  <thead>\n    <tr>\n\
+            "{no_permission}<table class=\"data-table\">\n  <thead>\n    <tr>\n\
       <th>{uid}</th><th>{status}</th><th>{scheduled}</th><th>{actions}</th>\n\
     </tr>\n  </thead>\n  <tbody>\n{rows}\n  </tbody>\n</table>",
             uid       = escape(lookup(MessageKey::TenantDeletionColUserId,    l)),

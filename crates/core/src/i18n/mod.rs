@@ -399,6 +399,17 @@ pub enum MessageKey {
     TenantDeletionCancelButton,
     TenantDeletionExecuteButton,
     TenantDeletionExecuteConfirm,
+    /// Shown instead of the cancel and execute buttons to somebody without
+    /// `user:delete`.
+    TenantDeletionNoPermissionNotice,
+
+    // ---- Tenant area: giving and revoking roles ----
+    /// Refusal of a role the person may not give.
+    RoleGrantRefused,
+    /// The grant page, when there is no role the person may give.
+    RoleGrantNoneAvailable,
+    /// Refusal of an assignment the person may not revoke.
+    RoleRevokeRefused,
 
     // ---- RFC 109: audit log viewer (admin console, JA-only per ADR-013) ----
     AuditViewerPageTitle,
@@ -1732,6 +1743,22 @@ fn lookup_admin(key: &MessageKey, locale: Locale) -> Option<&'static str> {
         TenantDeletionExecuteButton => match locale {
             Locale::Ja => "すぐに実行",
             Locale::En => "Execute now",
+        },
+        TenantDeletionNoPermissionNotice => match locale {
+            Locale::Ja => "削除は予定日に実行されます。ユーザー本人は、自分のセキュリティページから取り消せます。",
+            Locale::En => "The request is carried out on its date. The user can cancel it on their own security page.",
+        },
+        RoleGrantRefused => match locale {
+            Locale::Ja => "このロールは付与できません。付与できるのは、このテナントで利用でき、その権限をすべてご自身がこのテナントで持つロールだけです。",
+            Locale::En => "You cannot give this role. You can give a role that is available in this tenant and whose every permission you hold here yourself.",
+        },
+        RoleGrantNoneAvailable => match locale {
+            Locale::Ja => "このテナントで付与できるロールはありません。",
+            Locale::En => "There is no role that you can give in this tenant.",
+        },
+        RoleRevokeRefused => match locale {
+            Locale::Ja => "この割り当ては解除できません。解除できるのは、ご自身が付与できるものだけです。",
+            Locale::En => "You cannot revoke this assignment. You can revoke only what you could give yourself.",
         },
         TenantDeletionExecuteConfirm => match locale {
             Locale::Ja => "この削除を即時実行しますか? 取り消せません",

@@ -20,3 +20,20 @@ for (const route of PUBLIC_ROUTES) {
     await expect(page.locator('input[name="code"]')).toBeVisible();
   });
 }
+
+test('a second sign-in tab does not break the first', async ({ context }) => {
+  const first = await context.newPage();
+  await gotoMounted(first, '/login');
+  const send = first.getByRole('button', { name: 'Send sign-in code' });
+  await expect(send).toBeEnabled();
+
+  const second = await context.newPage();
+  await gotoMounted(second, '/login');
+  await expect(second.getByRole('button', { name: 'Send sign-in code' })).toBeEnabled();
+
+  await first.bringToFront();
+  await first.getByLabel('Email address').fill('two-tabs@example.invalid');
+  await send.click();
+
+  await expect(first.locator('input[name="code"]')).toBeVisible();
+});

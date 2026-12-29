@@ -115,6 +115,8 @@ fn for_each_key(mut f: impl FnMut(MessageKey)) {
         TenantDeletionStatusPending | TenantDeletionStatusExecuted | TenantDeletionStatusCancelled |
         TenantDeletionScheduledInDays | TenantDeletionCancelButton |
         TenantDeletionExecuteButton | TenantDeletionExecuteConfirm |
+        TenantDeletionNoPermissionNotice |
+        RoleGrantRefused | RoleGrantNoneAvailable | RoleRevokeRefused |
         // RFC 109 — audit log viewer
         AuditViewerPageTitle | AuditViewerSectionTitle | AuditViewerSubjectLabel |
         AuditViewerEventLabel | AuditViewerEventAny | AuditViewerPeriodLabel |
@@ -272,6 +274,8 @@ fn for_each_key(mut f: impl FnMut(MessageKey)) {
         TenantDeletionStatusPending, TenantDeletionStatusExecuted, TenantDeletionStatusCancelled,
         TenantDeletionScheduledInDays, TenantDeletionCancelButton,
         TenantDeletionExecuteButton, TenantDeletionExecuteConfirm,
+        TenantDeletionNoPermissionNotice,
+        RoleGrantRefused, RoleGrantNoneAvailable, RoleRevokeRefused,
         // RFC 109 — audit log viewer
         AuditViewerPageTitle, AuditViewerSectionTitle, AuditViewerSubjectLabel,
         AuditViewerEventLabel, AuditViewerEventAny, AuditViewerPeriodLabel,

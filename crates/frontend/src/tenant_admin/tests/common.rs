@@ -49,3 +49,12 @@ pub(super) fn user(id: &str, name: &str) -> User {
 }
 
 // ---------------------------------------------------------------------
+
+/// A role that can be offered: without one the grant page has no form.
+pub(super) fn a_role() -> cesauth_core::authz::types::Role {
+    cesauth_core::authz::types::Role {
+        id: "r-reader".into(), tenant_id: None, slug: "reader".into(),
+        display_name: "Reader".into(), permissions: Vec::new(),
+        created_at: 0, updated_at: 0,
+    }
+}

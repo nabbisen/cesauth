@@ -81,6 +81,13 @@ pub fn extract_from_cookie_header(cookie_header: &str) -> Option<&str> {
     None
 }
 
+/// Has `token` the form [`mint`] gives: 32 base64url characters? For a
+/// value taken from a request that is about to be handed out again.
+pub fn is_well_formed(token: &str) -> bool {
+    token.len() == 32
+        && token.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
 /// Constant-time equality for the two byte strings. Returns `true`
 /// iff the inputs are the same length and every byte matches. This
 /// matters because short-circuit `==` leaks length + common-prefix

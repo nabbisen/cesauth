@@ -182,7 +182,7 @@ fn deletion_requests_page_empty_state_ja() {
     use super::super::deletions::deletion_requests_page;
     let p = principal();
     let t = tenant();
-    let html = deletion_requests_page(&p, &t, &[], 1_700_000_000, "tok");
+    let html = deletion_requests_page(&p, &t, &[], 1_700_000_000, "tok", &Affordances::all_allowed());
     assert!(html.contains("保留中の削除リクエストはありません"),
         "empty state must be in JA");
     assert!(html.contains("削除リクエスト"),
@@ -194,7 +194,7 @@ fn deletion_requests_page_grace_period_notice_ja() {
     use super::super::deletions::deletion_requests_page;
     let p = principal();
     let t = tenant();
-    let html = deletion_requests_page(&p, &t, &[], 1_700_000_000, "tok");
+    let html = deletion_requests_page(&p, &t, &[], 1_700_000_000, "tok", &Affordances::all_allowed());
     assert!(html.contains("削除リクエストはスケジュール日以降に実行されます"),
         "grace period notice must be in JA");
 }
@@ -216,7 +216,8 @@ fn deletion_requests_page_renders_the_real_csrf_token() {
         scheduled_at: 1_700_000_100, executed_at: None, executed_by: None,
         cancelled_at: None, cancelled_by: None, status: DeletionStatus::Pending,
     };
-    let html = deletion_requests_page(&p, &t, &[req], 1_700_000_000, "the-real-token");
+    let html = deletion_requests_page(&p, &t, &[req], 1_700_000_000, "the-real-token",
+        &Affordances::all_allowed());
     let occurrences = html.matches("value=\"the-real-token\"").count();
     assert_eq!(occurrences, 2,
         "both the cancel and execute form must carry the real CSRF token, not an empty string");
@@ -229,7 +230,7 @@ fn deletion_requests_page_no_hardcoded_english() {
     let p = principal();
     let t = tenant();
     let inv_html = invitations_page(&p, &t, &[], 1_700_000_000);
-    let del_html = deletion_requests_page(&p, &t, &[], 1_700_000_000, "tok");
+    let del_html = deletion_requests_page(&p, &t, &[], 1_700_000_000, "tok", &Affordances::all_allowed());
     // Must not have old hardcoded English strings
     assert!(!inv_html.contains("Invite a user"),
         "invitations page must not have hardcoded English");

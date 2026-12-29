@@ -7,14 +7,17 @@
 //! - The `tenant` scope's `scope_id` is forced to the current
 //!   tenant. A tenant admin who tries to grant against a
 //!   different tenant's id is refused with 403.
-//! - Visible roles come from the tenant's role catalog
-//!   (`list_visible_to_tenant`), not the global system role list.
+//! - Only the roles the person could give are offered or accepted: visible
+//!   to the tenant, and with no permission they lack in it
+//!   (`core::authz::service::grantable_roles`).
 
 use cesauth_cf::authz::{CloudflareRoleAssignmentRepository, CloudflareRoleRepository};
 use cesauth_cf::ports::repo::CloudflareUserRepository;
 use cesauth_cf::tenancy::{CloudflareGroupRepository, CloudflareOrganizationRepository};
-use cesauth_core::authz::ports::{RoleAssignmentRepository, RoleRepository};
+use cesauth_core::authz::ports::RoleAssignmentRepository;
+use cesauth_core::authz::service::grantable_roles;
 use cesauth_core::authz::types::{PermissionCatalog, Role, RoleAssignment, Scope, ScopeRef};
+use cesauth_core::i18n::{lookup, Locale, MessageKey};
 use cesauth_core::ports::repo::UserRepository;
 use cesauth_core::tenancy::ports::{GroupRepository, OrganizationRepository};
 use cesauth_core::types::User;
@@ -71,12 +74,24 @@ async fn gate_and_load_user<D>(
     Ok(Ok((ctx_ta, user)))
 }
 
-async fn list_available_roles(env: &worker::Env, tenant_id: &str) -> Vec<Role> {
-    let roles = CloudflareRoleRepository::new(env);
-    // Tenant catalogue: system-roles visible to this tenant + any
-    // tenant-local roles. RoleRepository::list_visible_to_tenant
-    // wraps that combination.
-    roles.list_visible_to_tenant(tenant_id).await.unwrap_or_default()
+/// The roles this person may give, or take away, in this tenant. A storage
+/// error is an error response: nothing is granted or revoked on a guess.
+pub(super) async fn roles_of_the_granter(
+    env:    &worker::Env,
+    ctx_ta: &cesauth_core::tenant_admin::TenantAdminContext,
+) -> Result<std::result::Result<Vec<Role>, Response>> {
+    let user_id = match &ctx_ta.principal.user_id {
+        Some(id) => cesauth_core::types::UserId::from_storage(id),
+        // Cannot happen, the gate enforces it, but refuse anyway.
+        None     => return Ok(Err(Response::error("principal not user-bound", 403)?)),
+    };
+    let assignments = CloudflareRoleAssignmentRepository::new(env);
+    let roles       = CloudflareRoleRepository::new(env);
+    let now = OffsetDateTime::now_utc().unix_timestamp();
+    match grantable_roles(&assignments, &roles, &user_id, &ctx_ta.tenant.id, now).await {
+        Ok(v)  => Ok(Ok(v)),
+        Err(_) => Ok(Err(Response::error("authorization storage error", 503)?)),
+    }
 }
 
 /// **RFC 145 cycle 2.** Used to return the Leptos shell with no
@@ -87,7 +102,10 @@ pub async fn form<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
         Ok(p)     => p,
         Err(resp) => return Ok(resp),
     };
-    let available = list_available_roles(&ctx.env, &ctx_ta.tenant.id).await;
+    let available = match roles_of_the_granter(&ctx.env, &ctx_ta).await? {
+        Ok(v)     => v,
+        Err(resp) => return Ok(resp),
+    };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| grant_form(
         &ctx_ta.principal, &ctx_ta.tenant,
@@ -122,7 +140,10 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     let scope_id_raw   = form.get("scope_id").cloned().unwrap_or_default();
     let expires_at_raw = form.get("expires_at").cloned().unwrap_or_default();
 
-    let available = list_available_roles(&ctx.env, &ctx_ta.tenant.id).await;
+    let available = match roles_of_the_granter(&ctx.env, &ctx_ta).await? {
+        Ok(v)     => v,
+        Err(resp) => return Ok(resp),
+    };
     // Every re-render below needs a FRESH token: the one just
     // submitted is spent.
     let render_err = |err: &str, sid: &str| -> Result<Response> {
@@ -177,11 +198,16 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
         return Ok(resp);
     }
 
-    // Validate the role exists.
-    let roles_repo = CloudflareRoleRepository::new(&ctx.env);
-    let role = match roles_repo.get(&role_id).await.ok().flatten() {
+    // Before the preview and before writing, which are this one path: only a
+    // role the person could give. One that does not exist, or belongs to
+    // another tenant, gets the same answer.
+    let role = match available.iter().find(|r| r.id == role_id) {
         Some(r) => r,
-        None    => return render_err("Unknown role id", &scope_id_raw),
+        None    => {
+            let refused = render_err(
+                lookup(MessageKey::RoleGrantRefused, Locale::En), &scope_id_raw)?;
+            return Ok(refused.with_status(403));
+        }
     };
 
     let expires = if expires_at_raw.trim().is_empty() {
@@ -243,7 +269,7 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
         ctx_ta.tenant.slug, user.id))
 }
 
-async fn verify_scope_in_tenant(
+pub(super) async fn verify_scope_in_tenant(
     env:       &worker::Env,
     scope:     &Scope,
     tenant_id: &str,

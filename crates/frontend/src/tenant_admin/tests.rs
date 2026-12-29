@@ -18,6 +18,7 @@
 //! - [`membership_forms`]  — v0.15.0 membership add/remove forms
 //! - [`design_tokens`]     — RFC 105 design-token unification
 //! - [`rfc145_cycle2`]     — the twelve dead GET routes now wired
+//! - [`no_dead_ends`]      — no control that could only be refused
 
 mod common;
 mod frame_invariants;
@@ -27,3 +28,4 @@ mod affordance_gating;
 mod membership_forms;
 mod design_tokens;
 mod rfc145_cycle2;
+mod no_dead_ends;

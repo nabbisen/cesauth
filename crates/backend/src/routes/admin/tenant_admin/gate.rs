@@ -221,6 +221,7 @@ pub async fn build_affordances<D>(
         (P::ORGANIZATION_MEMBER_REMOVE, scope),
         (P::GROUP_MEMBER_ADD,           scope),
         (P::GROUP_MEMBER_REMOVE,        scope),
+        (P::USER_DELETE,                scope),
     ];
 
     let now = time::OffsetDateTime::now_utc().unix_timestamp();
@@ -244,6 +245,7 @@ pub async fn build_affordances<D>(
         can_remove_org_member:     outcomes[9].is_allowed(),
         can_add_group_member:      outcomes[10].is_allowed(),
         can_remove_group_member:   outcomes[11].is_allowed(),
+        can_delete_user:           outcomes[12].is_allowed(),
     })
 }
 

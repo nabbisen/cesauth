@@ -111,7 +111,7 @@ fn role_assignment_grant_form_omits_system_scope() {
     let u = user("u-alice", "Alice");
     let html = grant_form(&p, &t, &GrantInput {
         subject_user: &u,
-        available_roles: &[],
+        available_roles: &[super::common::a_role()],
         role_id: "", scope_type: "tenant", scope_id: "", expires_at: "",
         error: None, csrf: "tok-1",
     });
@@ -135,7 +135,7 @@ fn role_assignment_grant_form_pins_tenant_id_in_help_text() {
     let u = user("u-alice", "Alice");
     let html = grant_form(&p, &t, &GrantInput {
         subject_user: &u,
-        available_roles: &[],
+        available_roles: &[super::common::a_role()],
         role_id: "", scope_type: "tenant", scope_id: "", expires_at: "",
         error: None, csrf: "tok-1",
     });

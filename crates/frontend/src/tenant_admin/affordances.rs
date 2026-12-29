@@ -39,6 +39,8 @@ pub struct Affordances {
     pub can_remove_org_member:     bool,
     pub can_add_group_member:      bool,
     pub can_remove_group_member:   bool,
+    /// Cancel or execute an account-deletion request.
+    pub can_delete_user:           bool,
 }
 
 impl Affordances {
@@ -58,6 +60,7 @@ impl Affordances {
             can_remove_org_member:     true,
             can_add_group_member:      true,
             can_remove_group_member:   true,
+            can_delete_user:           true,
         }
     }
 }

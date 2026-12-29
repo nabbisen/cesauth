@@ -146,7 +146,7 @@ fn render_diff(t: &Tenant, target: TenantStatus, reason: &str) -> String {
     } else {
         match target {
             TenantStatus::Active    => String::new(),
-            TenantStatus::Suspended => r##"<p role="status" class="critical"><span class="badge warn">caution</span> Suspending the tenant <strong>refuses sign-ins</strong> for every user in this tenant. Existing sessions remain until they expire on their own.</p>"##.to_owned(),
+            TenantStatus::Suspended => r##"<p role="status" class="critical"><span class="badge warn">caution</span> Suspending the tenant records the status. It <strong>does not stop sign-ins</strong>: to keep the users of this tenant out, revoke their sessions and block them in your applications.</p>"##.to_owned(),
             TenantStatus::Deleted   => r##"<p role="status" class="critical"><span class="badge critical">danger</span> Soft-deleting the tenant hides it from the active list. Data is preserved but the tenant becomes unreachable through normal flows. Recovery requires manual SQL.</p>"##.to_owned(),
             TenantStatus::Pending   => String::new(),
         }
@@ -224,7 +224,8 @@ mod tests {
     #[test]
     fn confirm_page_warns_on_suspend() {
         let html = confirm_page(&p(), &t(), TenantStatus::Suspended, "policy violation", "tok-1");
-        assert!(html.contains("refuses sign-ins"));
+        assert!(html.contains("does not stop sign-ins"));
+        assert!(!html.contains("refuses sign-ins"));
         assert!(html.contains("policy violation"));
         assert!(html.contains(r#"value="confirm" value="yes""#) ||
                 html.contains(r#"name="confirm" value="yes""#),
