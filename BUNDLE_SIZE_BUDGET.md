@@ -8,15 +8,13 @@ guidance for investigating regressions.  It is the companion to
 
 | Metric | Value | Date |
 |---|---|---|
-| Gzip size | 811,575 bytes (30% of budget): `index_bg.wasm` 800,877 + `shim.js` 10,698, per-file `gzip -c`, CI run 35930160578 on `f9d450a`. Wrangler's own line for the same upload: `Total Upload: 2190.98 KiB / gzip: 800.32 KiB` | 2026-09-23 |
-| Budget | 2.5 MiB (2 621 440 bytes) | RFC 025 |
+| Gzip size at 0.111.0 | 919,974 bytes (35% of budget) | 2026-12 |
+| Budget | 2.5 MiB (2,621,440 bytes) | RFC 025 |
 | Plan ceiling (Free) | 3.0 MiB | Cloudflare docs |
 | Plan ceiling (Paid) | 10.0 MiB | Cloudflare docs |
 
-> **Note**: this is the first real measurement. Before RFC 142 the CI gate
-> could not run (it needed the frontend's `dist/`), and once it could it
-> measured `shim.js` alone (10,698 bytes, "0%"). Replace the row above from the
-> `Check bundle gzip size` step output whenever it is re-measured.
+The size for each release is in its `CHANGELOG.md` entry. The current one is
+in the output of the step `Check bundle gzip size` in CI.
 
 ## Budget rationale
 
@@ -53,7 +51,8 @@ Look for the largest newcomers in the crate list.  Common causes:
 
 ```bash
 # Produces bundled/ without uploading.
-wrangler deploy --dry-run --outdir bundled/
+npm ci && make build-frontend
+node_modules/.bin/wrangler deploy --dry-run --outdir bundled/
 # The Worker's code is the *_bg.wasm module, not the shim.js loader beside it
 # (RFC 142: the CI gate used to gzip only the first .js, ~10 KB of ~800 KB).
 # Sum every module; source maps and README.md are not uploaded modules.
@@ -62,18 +61,12 @@ for f in bundled/*.js bundled/*.wasm; do gzip -c "$f" | wc -c; done | paste -sd+
 
 ### Top-N contributing crates snapshot
 
-See `docs/src/expert/bundle-composition-snapshot.md` for the most recent
-snapshot.  Re-generate with:
+This writes a snapshot, which is not kept in the repository, to
+`docs/src/expert/bundle-composition-snapshot.md`. Do not commit it.
 
 ```bash
 bash scripts/bundle-bloat.sh
 ```
-
-## Size history
-
-| Version | Gzip size | Date | Notes |
-|---|---|---|---|
-| v0.53.x | _TBD_ | — | RFC 025 baseline measurement |
 
 ---
 
@@ -135,7 +128,8 @@ crate is recompiled. **That cause is not identified**, and making the build
 environment-reproducible (a pinned image, path remapping, a fixed epoch) is
 deferred to 1.0 hardening; RFC 133 owns both.
 
-Current measurement (0.81.2 tag, C1-0.81.2 correction). **Gzip figures are
+Measurement at 0.81.2. It is old, and kept because it shows the method; the
+app has grown since. **Gzip figures are
 `gzip -9 -c <file> | wc -c`** — a gzip size without a stated level is not a
 measurement (condition C2-0.81.2):
 
@@ -165,6 +159,6 @@ Measured on: rustc 1.98.1 (`rust-toolchain.toml`, RFC 130 M2), Trunk 0.21.14,
 Binaryen `version_123` (fetched by `Makefile`'s `wasm-opt-fetch` target — see
 RFC 130 S1 for why Trunk's own `wasm-opt` invocation cannot be used as-is),
 Linux 7.2.3. Reproduce with `make build-frontend` then
-`ls -la crates/frontend/dist/` / `gzip -9 -c <file> | wc -c` — but expect the
+`ls -la crates/frontend/dist/assets/` / `gzip -9 -c <file> | wc -c` — but expect the
 absolute bytes to be host-sensitive **and recompile-sensitive** per the notes
 above; a differing number is not by itself evidence of a broken build.

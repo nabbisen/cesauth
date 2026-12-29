@@ -1,7 +1,5 @@
 # ADR-009: TOTP (RFC 6238) as a second factor
 
-# ADR-009: TOTP (RFC 6238) as a second factor
-
 **Status**: **Accepted (v0.30.0)**. Originally drafted v0.26.0.
 The implementation arrived in five releases (library v0.26.0,
 storage v0.27.0, presentation v0.28.0, routes v0.29.0, polish
@@ -10,6 +8,12 @@ at v0.30.0 because the design has been validated end-to-end:
 operator-visible flows work, the cron sweep prunes abandoned
 enrollments, redaction profiles drop TOTP secrets, the operator
 chapter exists, and there are no outstanding design questions.
+
+> **Since then (2026-12-29).** Only one key, `TOTP_ENCRYPTION_KEY`, is ever
+> read. **Do not follow the rotation described under old keys: it locks out
+> every user with an authenticator app.** Recovery codes are hashed with
+> SHA-256. See
+> [TOTP](../../deployment/totp.md#replacing-the-encryption-key).
 
 **Context**: cesauth's two existing credential paths (Magic Link
 and WebAuthn) cover most of the IDaaS authentication surface.

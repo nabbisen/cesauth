@@ -1,109 +1,95 @@
 # Glossary
 
-Terms that appear often in the code and the rest of the book.
+**Adapter.** Code that implements a *port* for a certain storage or service.
+See [Ports and adapters](../expert/ports-adapters.md).
 
-**Adapter**  
-An implementation of one or more port traits. cesauth has two:
-`adapter-cloudflare` (real D1 / DOs / KV / R2) and `adapter-test`
-(in-memory). See [Ports & adapters](../expert/ports-adapters.md).
+**Admin token.** The credential of an operator. Has one of four roles. See
+[Admin console](../expert/admin-console.md#roles).
 
-**AR (Authorization Request)**  
-The parameter bundle a client sends to `/authorize`: `client_id`,
-`redirect_uri`, `scope`, `state`, `nonce`, `code_challenge`,
-`code_challenge_method`, `prompt`, `max_age`.
+**Audit log.** The record of what happened, in the D1 table `audit_events`.
+Each row is chained to the one before, so later changes can be noticed. Not
+the same as the *logs*.
 
-**Audit log**  
-R2-backed, append-only, date-partitioned event log. Authoritative
-record of authentication and admin activity. Distinct from the
-operational log — see [Operational logging](../expert/logging.md).
+**Authorization code.** A short-lived value that an application exchanges for
+tokens.
 
-**Auth challenge**  
-A server-side record tying a `handle` (UUID) to a one-shot
-cryptographic or OTP-based proof. Lives in the `AuthChallenge`
-Durable Object. Variants: `AuthCode`, `PendingAuthorize`,
-`MagicLink`, `Registration`, `Authentication`.
+**Binding.** The name under which the Worker finds a service, such as `DB`,
+declared in `wrangler.toml`.
 
-**Binding**  
-In Wrangler / Cloudflare terms, the name the Worker code uses to
-refer to an attached resource (e.g. `env.d1("DB")`). Binding names
-are the contract between `wrangler.toml` and Rust; binding IDs are
-the contract between Wrangler and the Cloudflare control plane.
+**Challenge.** A step in progress that can be completed once: an
+authorization code, a mailed code, a passkey request, a pending sign-in. Kept
+in the Durable Object `AuthChallenge` until it is used or expires.
 
-**Core**  
-The `cesauth-core` crate. The pure-Rust domain layer. Has no
-`use worker::*`. All services are defined here; all ports are
-declared here.
+**Client.** An application registered with cesauth. *Confidential* clients
+have a secret, *public* clients do not.
 
-**CSRF (Cross-Site Request Forgery)**  
-See [CSRF model](../expert/csrf.md). cesauth protects form POSTs
-via the double-submit cookie pattern; JSON POSTs bypass because
-CORS preflight already prevents the cross-origin case.
+**Core.** The crate `cesauth-core` with all rules, independent of Cloudflare.
 
-**DO (Durable Object)**  
-Cloudflare's per-key serialized state primitive. cesauth's four DO
-classes: `AuthChallenge`, `RefreshTokenFamily`, `ActiveSession`,
-`RateLimit`.
+**CSRF.** An attack in which another website makes the browser send a
+request in the user's name. See [CSRF protection](../expert/csrf.md).
 
-**Family (refresh-token family)**  
-The set of refresh tokens descended from a single successful
-authentication. Reuse of any retired token in the family burns
-the whole family.
+**D1.** Cloudflare's SQL database.
 
-**Handle**  
-A UUIDv4 used as a lookup key into the `AuthChallenge` DO. Handles
-are not secrets per se — the validation happens inside the DO via
-the stored IP + UA hash — but reusing handles across flows is not
-allowed.
+**Durable Object (DO).** Cloudflare storage in which each object handles one
+request at a time. Used where something must happen only once.
 
-**jti (JWT ID)**  
-The `jti` claim of an access token. Unique per token. cesauth
-doesn't track jtis against a revocation list because access tokens
-are short-lived.
+**Family.** All refresh tokens that come from one sign-in. If an old one is
+used again, the whole family ends.
 
-**Kid (JWT key id)**  
-The `kid` JOSE header field. cesauth rotates keys by adding a new
-row to `jwt_signing_keys` and bumping `JWT_KID` in
-`wrangler.toml`. Old kids remain in JWKS until `retired_at` is
-set.
+**Handle.** The random id of a *challenge*.
 
-**Miniflare**  
-The local simulator bundled with Wrangler 3+/4. Simulates D1, KV,
-R2, and Durable Objects on disk under `.wrangler/state/`. This is
-what makes `wrangler dev` a local development loop.
+**Home tenant.** The one tenant a user belongs to. The user can be a *member*
+of others.
 
-**Operational log**  
-Structured JSON-Lines diagnostic output visible via `wrangler
-tail`. Categorized (`Http`, `Auth`, `Session`, `RateLimit`,
-`Storage`, `Crypto`, `Config`, `Dev`) and level-gated. Three
-categories are sensitive by default and dropped unless
-`LOG_EMIT_SENSITIVE=1`.
+**Introspection.** Asking cesauth whether a token is valid (RFC 7662).
 
-**Passkey**  
-A WebAuthn credential backed by platform or roaming authenticator
-state. Phishing-resistant, user-verification-capable. cesauth's
-passkey support covers EdDSA + ES256 with `none` attestation.
+**`jti`.** The unique id in an access token. cesauth does not keep a list of
+revoked ones, because access tokens live only for minutes.
 
-**PKCE (Proof Key for Code Exchange)**  
-RFC 7636. Client-side secret protecting the authorization-code
-flow against code-interception attacks. cesauth requires `S256`;
-`plain` is rejected.
+**JWKS.** The list of public keys at `/jwks.json`.
 
-**Port**  
-A trait in `core::ports::*` that names a domain operation. See
-[Ports & adapters](../expert/ports-adapters.md).
+**`kid`.** The id of a signing key. The token's header names it, and the JWKS
+lists it. Keys stay listed until their row is **deleted**; see
+[Secrets](../deployment/secrets.md#jwt-signing-key).
 
-**RP (Relying Party)**  
-The WebAuthn term for the service that authenticates users.
-cesauth IS the RP. `RP_ID`, `RP_NAME`, and `RP_ORIGIN` vars
-configure it.
+**KV.** Cloudflare's key-value store. Values can be slightly old, so nothing
+that decides about security is read from it.
 
-**SiteVerify**  
-Cloudflare Turnstile's server-side API for validating a
-client-submitted token. cesauth's `HttpTurnstileVerifier` wraps it.
+**Logs.** Technical messages, one JSON object per line. See
+[Logging](../expert/logging.md).
 
-**Turnstile**  
-Cloudflare's CAPTCHA replacement. cesauth uses it as a risk
-escalation, triggered by `RateLimitDecision.escalate`.
+**Magic link.** Signing in with a code sent by mail. Despite the name, the
+user types a code.
 
-**Wrangler**  
-Cloudflare's CLI for Workers. cesauth targets v3.76+ and v4.x.
+**Passkey.** A key pair on the user's device that replaces a password, using
+the *WebAuthn* standard.
+
+**Pending authorization.** The application's request that is kept while the
+user signs in.
+
+**PKCE.** A secret that binds an authorization code to the application that
+asked for it (RFC 7636). cesauth always requires it, with `S256`.
+
+**Port.** A trait in `core` that says what the rules need from storage.
+
+**Recovery code.** A one-time code for a user who lost their authenticator
+app.
+
+**Relying party (RP).** In WebAuthn, the site a passkey belongs to: the
+cesauth deployment, set with `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_NAME` and
+`WEBAUTHN_RP_ORIGIN`. In OIDC, the word means the application.
+
+**Scope.** What an application asks for, such as `email`. In
+[Tenancy](../expert/tenancy.md#scopes), the place where a role applies.
+
+**Tenant.** One customer or organisation within a deployment. See
+[Tenancy](../expert/tenancy.md).
+
+**TOTP.** The six-digit code of an authenticator app. In cesauth a second
+step after a magic link, never a sign-in by itself.
+
+**Turnstile.** Cloudflare's alternative to a CAPTCHA. See
+[Rate limits and Turnstile](../expert/turnstile.md).
+
+**Wrangler.** Cloudflare's command-line tool. The version is fixed in
+`package.json`.

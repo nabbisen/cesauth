@@ -4,6 +4,8 @@
 **RFC**: RFC 124 (proposed), RFC 183 (accepted, shipped `0.96.0`)
 **Date**: 2026-11-14
 
+> **Since then (2026-12-29).** RFC 124 has since been narrowed to TLA+ only.
+
 ## Context
 
 The project's position on mechanised proof was, until this ADR, **cited rather

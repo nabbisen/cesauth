@@ -1,51 +1,31 @@
 # Resetting between runs
 
-If local state gets confusing (a half-migrated D1 schema, a stale
-refresh-token family, a seed row you want to re-insert), the fastest
-recovery is a clean slate:
+## Start over
+
+Stop `wrangler dev`, then delete the simulated services and create the
+database again:
 
 ```sh
-# Stop wrangler dev first (Ctrl-C), then:
 rm -rf .wrangler/state
 wrangler d1 migrations apply cesauth --local
 ```
 
-The `.wrangler/state/` directory holds every piece of local
-Cloudflare state — D1 rows, Durable Object storage, KV entries, R2
-objects. Deleting it is a full reset.
+This removes everything: users, clients, sessions, tokens and the audit log.
+`.dev.vars` and your key stay.
 
-After a reset you have to re-seed the three rows the tutorial assumes:
+Afterwards repeat from [First local run](./first-local-run.md):
 
-1. Re-register the signing key (Step 3 of
-   [First local run](./first-local-run.md)).
-2. Re-seed the OIDC client (Step 4 of the same).
-3. Re-create any tutorial users you had.
+1. Step 3, register the public key.
+2. Step 4, start. `make build-frontend` is not needed again.
+3. Step 6, register the application.
 
-Then start the Worker and re-run whichever part of the
-[OIDC flow](./first-oidc-flow.md) you were working on.
-
-## Not a full reset — just one row
-
-For narrower recovery, use `wrangler d1 execute`:
+## Remove one user
 
 ```sh
-# Drop a specific user so you can recreate them
 wrangler d1 execute cesauth --local \
-  --command "DELETE FROM users WHERE email='bob@example.com';"
-
-# Clear all grants (refresh-token families)
-wrangler d1 execute cesauth --local \
-  --command "DELETE FROM grants;"
-
-# Clear the audit log (R2 objects are keyed by day; a full reset is easiest)
-# — there is no wrangler r2 object list, so either nuke .wrangler/state
-# or use the `wrangler r2 object delete` command per-key.
+  --command "DELETE FROM users WHERE email = 'bob@example.com';"
 ```
 
-## Durable Object state
-
-DO storage is the one thing `wrangler d1` cannot reach. `AuthChallenge`
-(single-use auth codes, magic-link handles), `RefreshTokenFamily`,
-and `ActiveSession` all live there. They respect their own TTLs and
-alarm callbacks, so they normally self-clean. If you need to force
-the issue, `rm -rf .wrangler/state` is still the hammer.
+Sessions and refresh tokens of that user are in Durable Objects and remain.
+Deleting rows from `grants` or `user_sessions` does not end them either. If
+that matters for your test, start over.

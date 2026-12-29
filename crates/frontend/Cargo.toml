@@ -5,7 +5,7 @@ version.workspace       = true
 # Not published to crates.io. Only the name `cesauth` is reserved
 # (0.0.0 placeholder, 2026-09-10). Flip this to `true` deliberately,
 # per crate, if this one is ever genuinely published -- never by
-# leaving it unset. See docs/src/expert/contributing.md.
+# leaving it unset. See docs/src/expert/releasing.md.
 publish     = false
 edition.workspace       = true
 rust-version.workspace  = true
@@ -53,8 +53,7 @@ serde_json                  = { workspace = true }
 #   =0.8.6  — first post-issue version; getrandom now resolved via the
 #             workspace's own uuid dependency (getrandom 0.4.2 already
 #             present); verified host-side with cargo check.
-#             Full wasm32 / trunk build verification required before
-#             raising further.
+#             raise only with a green Trunk build and browser run.
 # Leptos — optional; only compiled when `csr` feature is active.
 # Pin history:
 #   =0.8.2  — original pin (RFC 115 §2); getrandom/uuid issue flagged
@@ -62,8 +61,8 @@ serde_json                  = { workspace = true }
 #   =0.8.19 — upgraded in v0.80.2; host-side cargo check clean; the
 #             getrandom 0.4.2 already present in the workspace lock via
 #             uuid = { features = ["js"] } makes the wasm_js feature
-#             available globally.  Full wasm32 / trunk build must be
-#             verified in CI before shipping to production.
+#             available globally.  CI builds it for wasm32 with Trunk and
+#             runs it in a browser on every push.
 # leptos_router follows an independent version cadence; latest stable
 # is 0.8.13 (compatible with leptos 0.8.x).
 leptos                      = { version = "=0.8.19", optional = true }

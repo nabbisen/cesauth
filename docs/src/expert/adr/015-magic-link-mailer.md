@@ -2,6 +2,10 @@
 
 **Status**: Accepted (v0.51.0)
 
+> **Since then (2026-12-29).** The mailer is chosen from the configuration;
+> a custom one cannot be passed in. See [Email
+> delivery](../../deployment/email-delivery.md).
+
 **Context**: Prior to v0.51.0 cesauth had no mailer abstraction. The Magic
 Link OTP plaintext was written into the audit log on every issuance (see
 RFC 008 / v0.50.3 for the security disclosure). Operators were expected to

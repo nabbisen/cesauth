@@ -4,6 +4,11 @@
 **RFC**: RFC 013, RFC 025  
 **Date**: 2026-05-xx  
 
+> **Since then (2026-12-29).** All daily tasks run in **one** invocation, so
+> their limits add up. `SESSION_INDEX_AUDIT_BATCH_LIMIT` is not read; the
+> limit is fixed at 1000. The `nodejs_compat` flag is gone. See [Cron
+> Triggers](../../deployment/cron-triggers.md).
+
 ## Context
 
 The v0.50.1 external codebase review surfaced four undocumented operational

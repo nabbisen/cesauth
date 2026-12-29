@@ -1,5 +1,8 @@
 # `nodejs_compat` Investigation
 
+> **Historical record.** An investigation from the time of RFC 025. Outcome:
+> the flag has been removed from `wrangler.toml`.
+
 **RFC 025 — Step 2**
 
 ## Summary

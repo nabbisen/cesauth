@@ -8,8 +8,7 @@
 # apply to cesauth specifically, and what would make us revisit it.
 # An ignore without a review trigger is technical debt with no exit.
 #
-# Owner-accepted 2026-09-02. Both entries are `unmaintained` advisories
-# (not vulnerabilities) reachable only at compile time.
+# DEPENDENCIES.md has a summary of all entries.
 
 [advisories]
 ignore = [

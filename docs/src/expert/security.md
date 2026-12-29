@@ -1,206 +1,105 @@
-# Security considerations
+# Security model
 
-This chapter consolidates security-relevant decisions that are
-documented elsewhere, plus the trust boundaries you should know
-before deploying cesauth.
+What cesauth protects against, what it relies on, and what it leaves to you.
+To report a vulnerability, follow the
+[security policy](https://github.com/nabbisen/cesauth/blob/main/.github/SECURITY.md).
 
-## Trust boundaries
+Before you deploy, use the
+[pre-flight checklist](../deployment/preflight.md), and read
+[Known limitations](../known-limitations.md).
 
-- **JWT signing key.** Ed25519 PKCS#8 PEM, stored as
-  `JWT_SIGNING_KEY` secret. Accessible only in `worker` and only
-  through `config::load_signing_key`. The `core::jwt::JwtSigner`
-  wrapping it has a redacting `Debug` impl so the key cannot
-  accidentally land in a log line.
+## What cesauth defends against
 
-- **Session cookie key.** `SESSION_COOKIE_KEY` secret, HMAC-SHA256.
-  Distinct from `JWT_SIGNING_KEY` by design — the blast radius of
-  leaking one does not compromise the other.
+| Threat | Defence |
+|---|---|
+| Listening on the network | HTTPS only; HSTS |
+| Stealing a password | There are none |
+| Phishing | A passkey works only on the real hostname. A magic-link code can still be phished. |
+| Guessing a magic-link code | One use, 10 minutes, five attempts |
+| Guessing an authenticator code | Five attempts per sign-in |
+| Stealing an authorization code | PKCE with S256, exact `redirect_uri`, one use |
+| Stealing a refresh token | [Rotation; reuse revokes the whole family](./oidc-tokens.md#refresh-rotation) |
+| Forging a session | HMAC-signed `__Host-` cookie, and server-side state |
+| CSRF | [One defence per route](./csrf.md) |
+| Script injection | Content Security Policy with nonces |
+| Finding out who has an account | [Uniform answers](./generic-error-policy.md) |
+| Changing the audit log unnoticed | [Hash chain, checked daily](./audit-log-hash-chain.md) |
 
-- **Admin API key.** `ADMIN_API_KEY` secret. Missing means the admin
-  surface is closed; there is no "insecure dev mode" fallback.
+## What it does not defend against
 
-- **Turnstile secret.** `TURNSTILE_SECRET`. Fires risk-based per
-  `RateLimitStore::hit().escalate`. See
-  [Turnstile](./turnstile.md).
+- **Someone with access to your Cloudflare account.** They can replace the
+  Worker, read the database and change the audit log together with its
+  checkpoint. Protect the account with multi-factor authentication and give
+  API tokens narrow scopes.
+- **Someone who controls the user's mailbox.** They can sign in by magic
+  link. Passkeys or an authenticator app reduce the risk.
+- **Malware on the user's device.** cesauth cannot tell it from the user.
+- **Floods of requests.** Only [five operations](./turnstile.md) are rate
+  limited. Use Cloudflare's own protection for the rest.
 
-- **Mail provider key.** `MAGIC_LINK_MAIL_API_KEY`. Currently unused
-  — `routes::magic_link::request` logs the plaintext OTP to the
-  audit sink for local development only, and that line is clearly
-  marked `dev-delivery`. **Removing that line is a release gate
-  before any production deploy.**
+## Secrets
 
-## The single-use / reuse-burn properties
+| Secret | If it leaks |
+|---|---|
+| `JWT_SIGNING_KEY` | Anyone can issue tokens for any user |
+| `SESSION_COOKIE_KEY` | Sessions still need a valid server-side entry, but the signature no longer protects them |
+| `ADMIN_API_KEY` | Full control of the admin API |
+| `TOTP_ENCRYPTION_KEY` | Together with a copy of the database, all authenticator codes |
 
-Two invariants that are enforced by Durable Objects and verified by
-`adapter-test`:
+Each key has one job, so losing one does not expose the others.
+[Secrets](../deployment/secrets.md) explains how to create and replace them,
+and [Disaster recovery](../deployment/disaster-recovery.md) what to do after
+a leak.
 
-1. **Auth codes are single-use.** `AuthChallengeStore::take` returns
-   `None` the second time. A race between a legitimate redeem and
-   an attacker replay is impossible because the DO serializes all
-   requests for a given handle.
+`ADMIN_API_KEY` is optional. Without it, tokens in the `admin_tokens` table
+still work; there is no insecure default.
 
-2. **Refresh-token reuse burns the entire family.**
-   `RefreshTokenFamilyStore::rotate` with a retired jti returns
-   `ReusedAndRevoked`; the family is revoked as a side effect.
-   Every subsequent operation on the family sees `AlreadyRevoked`.
+## Two guarantees worth knowing
 
-These are the reasons those stores are DOs rather than D1 rows.
+1. **A code works once.** If two requests redeem the same authorization
+   code at the same time, exactly one gets tokens.
+2. **A stolen refresh token stops itself.** As soon as both the thief and
+   the real client have used it, the whole family is revoked.
 
-## Error disclosure
+Both need strict ordering, which is why this state lives in
+[Durable Objects](./storage.md) and not in the database.
 
-Error responses to clients follow **RFC 6749 / 6750 / 7009**.
-Internal detail is never leaked past the `worker/` error layer.
+## Two authorization systems
 
-- `/token` errors on invalid / expired / replayed codes all return
-  `{"error":"invalid_grant"}`. The distinction is in the operational
-  log, not the response.
-- `/revoke` returns 200 regardless of whether the token existed (to
-  prevent existence probing, per RFC 7009).
-- `/authorize` errors before `redirect_uri` validation render an
-  HTML error page (per RFC 6749 §3.1.2.6); errors after render a
-  redirect to `redirect_uri?error=<code>&state=<state>`.
+| Surface | Decided by |
+|---|---|
+| `/admin/console`, `/admin/tenancy`, `/api/v1` | The admin token's [role](./admin-console.md#roles) |
+| `/admin/t/<tenant>` | [Role assignments and permissions](./tenancy.md#authorization) |
 
-## Rate limits
+They are separate. Giving a user the role `system_admin` does not let them
+into the console.
 
-Every endpoint that accepts user-supplied input has a rate-limit
-bucket. The `RateLimit` Durable Object enforces serialized
-decrement under a sliding window. Bucket thresholds live in
-`wrangler.toml` `[vars]`; tuning them is an operational concern,
-not an architectural one.
+## Logs
 
-Hitting the limit returns 429 with `Retry-After`. Approaching the
-limit escalates Turnstile (see [Turnstile](./turnstile.md)).
+Codes, tokens and keys are never written to logs or to the audit log.
+Categories that can carry personal data are off by default. See
+[Logging](./logging.md).
 
-## Logging hygiene
+## Dependencies
 
-Logs and audit are separate (see [Operational logging](./logging.md)).
-Three categories — `Auth`, `Session`, `Crypto` — are flagged
-sensitive and dropped unless `LOG_EMIT_SENSITIVE=1`. Enabling
-sensitive logs in production should be an explicit, time-boxed ops
-action. The default-off posture is there specifically to prevent
-credential IDs or JWT internals from ending up in a log aggregator.
+`.github/workflows/audit.yml` checks all dependencies against the RustSec
+advisory database on every push to `main`, on every pull request, and every
+Monday. A finding fails the workflow; on a push it also opens an issue.
 
-## Threat model
+A green result does **not** mean that there are no known advisories. It
+means that there are none beyond those accepted in `.cargo/audit.toml`,
+which gives the reason for each and what would change the decision.
 
-cesauth is designed against these:
+When there is a new finding:
 
-- **Network attackers** — mitigated by end-to-end TLS (Workers
-  requirement), signed session cookies, and HMAC-verified CSRF
-  tokens.
-- **Credential stuffing / brute force** — mitigated by rate limits
-  on `/magic-link/verify` and `/webauthn/authenticate/finish`;
-  escalates to Turnstile near the threshold.
-- **Authorization code interception** — mitigated by PKCE (S256
-  only), `redirect_uri` pre-registration, and auth-code
-  single-consumption.
-- **Refresh-token theft** — mitigated by the reuse-burns-family
-  rule (RFC 9700 §4.14.2).
-- **Session hijacking** — mitigated by HMAC-signed session cookies
-  with `__Host-` prefix, plus authoritative revocation via
-  `ActiveSessionStore`.
-- **CSRF on form POSTs** — mitigated by double-submit cookie (see
-  [CSRF](./csrf.md)).
+1. Read the advisory, and check whether cesauth uses the affected code.
+2. Prefer updating: `cargo update -p <crate>`.
+3. If that is impossible or the advisory does not apply, add it to
+   `.cargo/audit.toml` with the reason and a condition for looking again.
+4. Name the advisory in the changelog of the release that resolves it, and
+   close the issue.
 
-cesauth is **not** designed against:
+## Reviews
 
-- **Attackers with access to the Cloudflare account.** If they
-  can invoke the Worker as admin or read the KV store, they win.
-  That is a platform trust decision, not a cesauth one.
-- **Targeted attacks on specific users via social engineering of
-  magic-link email delivery.** Adding a real mail provider is on
-  the roadmap but mail security is the mail provider's problem.
-- **Long-lived credential theft from the end user's device.** If a
-  passkey is exfiltrated by malware, cesauth cannot distinguish
-  the legitimate device from the attacker. Authenticator selection
-  (FIDO2 level) would help; it is not wired today.
-
-## Pre-production release gates
-
-Before the first `wrangler deploy`:
-
-1. Remove the `dev-delivery` audit line from
-   `routes::magic_link::request` and wire a real mail provider via
-   `MAGIC_LINK_MAIL_API_KEY`.
-2. Regenerate `JWT_SIGNING_KEY` and `SESSION_COOKIE_KEY` fresh;
-   don't reuse local-dev values.
-3. Set `WRANGLER_LOCAL` to `"0"` (or omit entirely) in
-   `wrangler.toml` `[vars]`. Make sure `[env.production.vars]`
-   overrides any inherited `"1"`.
-4. Rotate `ADMIN_API_KEY` to a production value of at least 32
-   bytes of entropy.
-5. Set `TURNSTILE_SECRET` if the deployment needs anti-abuse
-   protection beyond pure rate limits.
-6. **If you plan to allow users to enable TOTP**, set
-   `TOTP_ENCRYPTION_KEY` (32-byte AES-256-GCM key, base64) and
-   `TOTP_ENCRYPTION_KEY_ID` (a short label like `k-2026-04`).
-   Without these, `GET /me/security/totp/enroll` responds 503 —
-   harmless, but no users can enroll TOTP. See the
-   [TOTP configuration chapter](../deployment/totp.md) for the
-   key rotation procedure and admin reset path. Setting
-   `TOTP_ENCRYPTION_KEY` in production is **not required** if
-   the deployment is single-factor-magic-link or passkey-only —
-   TOTP is opt-in at the operator level.
-
-## Dependency vulnerability scanning
-
-cesauth's dependency tree is scanned against the RustSec Advisory
-Database on every push to `main`, every pull request, and on a
-weekly cron. The workflow lives at
-`.github/workflows/audit.yml` and uses the
-`rustsec/audit-check@v2.0.0` action.
-
-### Triggers
-
-- **`push` to `main`** — catches direct merges that bypassed PR
-  review.
-- **`pull_request`** — blocks PRs that introduce a new
-  vulnerable dependency before they merge. The cheapest place to
-  catch one.
-- **Weekly cron, Mondays 06:00 UTC** — catches advisories that
-  appeared *after* a dependency was already in the tree. The
-  dependency didn't change; the world's understanding of it did.
-  Result lands at the start of the work week so it's visible
-  before merges.
-- **Manual dispatch** — maintainer can kick off an on-demand
-  audit.
-
-### Failure path
-
-The workflow fails on any new advisory matching a Cargo.lock
-dependency. On `push` events, the action additionally opens a
-GitHub issue describing the advisory (the workflow has
-`issues: write` permission for this purpose). On `pull_request`,
-the failure blocks the PR's status check.
-
-A passing `main` branch means **no known CVEs in our dep tree**
-at the time of the last audit run.
-
-### Handling a finding
-
-When `cargo audit` fails:
-
-1. **Read the advisory**: <https://rustsec.org/advisories/> +
-   the action's logs identify the affected crate and version.
-2. **Determine applicability**: not every advisory in a
-   dependency affects cesauth. Check whether the vulnerable
-   code path is actually exercised. If not, document the
-   reasoning before ignoring.
-3. **Update**: prefer `cargo update -p <crate>` to pick up a
-   patched version. If the patched version is across a major
-   bump, plan a small migration.
-4. **Ignore (if applicable)**: add the advisory ID to
-   `.cargo/audit.toml` under `[advisories] ignore = [...]`
-   with a one-line justification. The file does not yet exist
-   (we don't have any ignored advisories); create it only
-   when the first ignore is actually needed.
-5. **Audit history**: when an advisory is fixed by an upgrade,
-   reference the advisory ID in the CHANGELOG entry for the
-   release that contains the upgrade. Search-friendly.
-
-### Re-audit cadence for the workflow itself
-
-The workflow uses pinned action versions
-(`rustsec/audit-check@v2.0.0`, `actions/checkout@v4`). Renovate
-or Dependabot should be configured to bump these when new majors
-appear. As of v0.24.0 this is **not yet wired** — manual
-review at major release cadence is the current process.
+[Security reviews](./attack-surface-review-cadence.md) describes when the
+code is reviewed and where the findings are.

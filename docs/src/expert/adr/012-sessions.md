@@ -2,6 +2,9 @@
 
 **Status**: **Accepted (v0.35.0)**.
 
+> **Since then (2026-12-29).** `last_seen_at` is not stored in D1. See
+> [Sessions](../sessions.md).
+
 **Context**: cesauth's session layer in v0.4 — v0.34.0 had three
 properties already in place:
 

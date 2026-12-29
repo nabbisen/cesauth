@@ -1,84 +1,67 @@
-# Token issuance & refresh rotation
+# Tokens and refresh rotation
 
-> **v0.25.0 status note**: cesauth currently issues access tokens
-> and refresh tokens but **does not issue OIDC `id_token`s**. The
-> `TokenResponse.id_token` field is always `null`. ID token
-> issuance is designed in [ADR-008](./adr/008-id-token-issuance.md)
-> and will land in v0.26.0 — at which point this document and the
-> code flow below pick up id_token signing for `openid`-scoped
-> requests. See [`email-verification-audit.md`](./email-verification-audit.md)
-> for the discovery and motivation.
+`POST /token` takes a form body and answers JSON. It supports two grants:
+`authorization_code` and `refresh_token`.
 
-## `/token` endpoint
+## Client authentication
 
-Two grant types, both at `POST /token`:
+| `token_auth_method` | How to send credentials |
+|---|---|
+| `none` | `client_id` in the body. For public clients, which rely on PKCE. |
+| `client_secret_basic` | HTTP Basic header |
+| `client_secret_post` | `client_id` and `client_secret` in the body |
 
-- `grant_type=authorization_code` — exchange a code for tokens
-- `grant_type=refresh_token` — rotate to a fresh refresh token
+A confidential client must authenticate for **both** grants. A failure is
+`401 {"error":"invalid_client"}`.
 
-Client auth per the client's `token_auth_method`:
+## Exchanging a code
 
-- `none` — PKCE-only public clients (the tutorial uses this)
-- `client_secret_basic` — HTTP Basic header
-- `client_secret_post` — `client_id` + `client_secret` in the form
-
-## Authorization code exchange
-
+```text
+POST /token  grant_type=authorization_code
+  ├─ authenticate the client
+  ├─ take the code from its AuthChallenge object (works once)
+  ├─ check client_id, redirect_uri and code_verifier
+  ├─ start a refresh token family
+  └─ sign the access token, and an ID token if scope has openid
 ```
-POST /token
-    │
-    ├── parse form, classify grant_type → TokenGrant::AuthorizationCode
-    │
-    ├── call token_service::exchange_code(…):
-    │     ├── take(code) from AuthChallengeStore   (single-use)
-    │     ├── verify client_id matches the parked code
-    │     ├── verify redirect_uri matches the parked code
-    │     ├── verify code_verifier (SHA-256, base64url) == parked code_challenge
-    │     ├── init RefreshTokenFamily DO with a fresh family_id, first jti
-    │     ├── write Grant row to D1 (grant history)
-    │     └── sign access_token (JWT EdDSA)
-    │         (v0.26.0 will additionally sign id_token here when
-    │          `openid` is in granted scope; see ADR-008)
-    │
-    └── return TokenResponse JSON:
-            { access_token, token_type: "Bearer", expires_in,
-              refresh_token, scope, id_token: null }
-            (v0.26.0: id_token field is populated when scope
-             includes `openid`)
+
+```json
+{
+  "access_token":  "eyJ…",
+  "token_type":    "Bearer",
+  "expires_in":    600,
+  "refresh_token": "…",
+  "scope":         "openid email",
+  "id_token":      "eyJ…"
+}
 ```
+
+An unknown, expired, used or mismatched code always gives
+`400 {"error":"invalid_grant"}`. The operational log says which.
 
 ## Refresh rotation
 
-```
-POST /token grant_type=refresh_token
-    │
-    ├── parse form, classify → TokenGrant::RefreshToken
-    │
-    ├── call token_service::rotate_refresh(…):
-    │     ├── parse presented jti
-    │     ├── RefreshTokenFamily.rotate(presented_jti, new_jti, now):
-    │     │     ├── if presented_jti is the current active jti:
-    │     │     │     rotate: mark it retired, set new one active, return Ok
-    │     │     ├── if presented_jti is already retired:
-    │     │     │     burn the whole family, return ReusedAndRevoked
-    │     │     └── if family is already revoked:
-    │     │           return AlreadyRevoked
-    │     └── on Ok, sign fresh access token, return
-    │         (v0.26.0 will additionally sign a fresh id_token
-    │          when `openid` was in the family's carried scope)
-    │
-    └── return new TokenResponse (or 400 invalid_grant on reuse)
-```
+Every refresh returns a **new** refresh token and retires the old one. All
+tokens from one sign-in form a *family*.
 
-**The reuse-burns-family rule is RFC 9700 §4.14.2.** If a retired
-refresh token reappears, cesauth cannot distinguish an attacker who
-replayed an intercepted token from a legitimate client that did not
-notice the rotation succeeded. The safe response is to revoke the
-whole family immediately.
+| Presented token | Result |
+|---|---|
+| The current one | New tokens |
+| A retired one | The whole family is revoked; `invalid_grant` |
+| Any token of a revoked or expired family | `invalid_grant` |
 
-This rule is the reason `RefreshTokenFamily` is a Durable Object and
-not a D1 row. The rotation has to be serialized per family, and D1
-does not guarantee that.
+If a retired token comes back, someone may have stolen it. cesauth cannot
+tell the thief from the real client, so it stops both (RFC 9700 §4.14.2).
+Your application must therefore store the new token before it uses it, and
+must not refresh the same token from two places at once.
+
+Refreshing is limited to 5 attempts per family in 60 seconds. Beyond that
+the answer is `429` with `Retry-After`.
+
+Rotation must not happen twice at the same moment, which is why each family
+is a Durable Object and not a database row.
+
+### The reference model
 
 **The normative description of the family lifecycle** (RFC 118) is an
 executable reference model, `crates/core/src/ports/store/family_model.rs`. It
@@ -102,68 +85,56 @@ concurrency.
 ```json
 {
   "iss":   "https://auth.example.com",
-  "sub":   "<user_id>",
-  "aud":   "<client_id>",
+  "sub":   "<user id>",
+  "aud":   "<client id>",
   "iat":   1715712445,
   "exp":   1715713045,
   "jti":   "<uuid>",
   "scope": "openid profile email",
-  "cid":   "<client_id>"
+  "cid":   "<client id>"
 }
 ```
 
-The `cid` claim is a non-standard convenience for resource servers
-that want to key on client without re-parsing `aud`. Standard
-claims follow RFC 9068.
+`cid` is a cesauth addition that repeats the client id. There is no tenant
+claim.
 
 ## ID token claims
 
-```json
-{
-  "iss":    "https://auth.example.com",
-  "sub":    "<user_id>",
-  "aud":    "<client_id>",
-  "iat":    1715712445,
-  "exp":    1715713045,
-  "nonce":  "<the nonce from /authorize>",
-  "auth_time": 1715712400
-}
-```
+| Claim | Present |
+|---|---|
+| `iss`, `sub`, `aud`, `iat`, `exp`, `auth_time` | Always |
+| `nonce` | If `/authorize` was sent one |
+| `email`, `email_verified` | With scope `email`, if the user has an address |
+| `name` | With scope `profile`, if the user has a display name |
 
-Additional claims come from the requested scopes:
-
-- `profile` scope → `preferred_username`, `name`, `updated_at`
-- `email` scope → `email`, `email_verified`
+An ID token is valid for one hour. That is fixed in the code. Read
+[the caution about `auth_time`](./oidc-prompt-max-age.md#auth_time).
 
 ## Revocation
 
-`POST /revoke` accepts a `token` parameter and returns 200 regardless
-of whether the token existed (RFC 7009, to block existence probing).
+`POST /revoke` with `token=…` revokes the whole refresh token family. It
+answers `200` in every case, so that nobody can use it to test tokens (RFC
+7009). A confidential client must authenticate, and the family must belong
+to the client that asks; otherwise nothing is revoked, although the answer
+is still `200`.
 
-Behind the scenes:
-
-- **Refresh token** → `RefreshTokenFamilyStore::revoke(family_id)`.
-  The whole family is burned; every subsequent rotation on it gets
-  `AlreadyRevoked`.
-- **Access token** → no state to update. cesauth does not
-  cross-reference access tokens against a revocation list because
-  their lifetime is short (10 minutes) and their `jti` is not
-  written to a store. Clients that need instant access-token
-  revocation should lower `access_token_ttl_secs`.
+Access tokens cannot be revoked. They are valid until they expire, 10
+minutes by default. Lower `ACCESS_TOKEN_TTL_SECS` if that is too long.
 
 ## TTLs
 
-All configurable via `wrangler.toml` `[vars]`:
+Set in `wrangler.toml` under `[vars]`. All values are seconds.
 
-| Var                          | Default        | Applies to                   |
-|------------------------------|----------------|------------------------------|
-| `ACCESS_TOKEN_TTL_SECS`      | `600` (10 min) | JWT `exp`                    |
-| `REFRESH_TOKEN_TTL_SECS`     | `2592000` (30 days) | Refresh family **absolute cap** |
-| `REFRESH_TOKEN_IDLE_TIMEOUT_SECS` | `1209600` (14 days) | Refresh family **idle window**; `0` disables |
-| `MAGIC_LINK_TTL_SECS`        | `600` (10 min) | OTP validity                 |
-| `SESSION_TTL_SECS`           | `2592000` (30 days) | Session cookie     |
-| `PENDING_AUTHORIZE_TTL_SECS` | `300` (5 min)  | `/authorize` cold-path park  |
-| `AUTH_CODE_TTL_SECS`         | `300` (5 min)  | Issued auth codes            |
+| Variable | Default | Applies to |
+|---|---|---|
+| `ACCESS_TOKEN_TTL_SECS` | none; the shipped file sets 600 (10 min) | Access tokens |
+| `REFRESH_TOKEN_TTL_SECS` | none; the shipped file sets 2592000 (30 days) | Refresh family, **absolute limit** |
+| `REFRESH_TOKEN_IDLE_TIMEOUT_SECS` | 1209600 (14 days) | Refresh family, **idle limit**; `0` turns it off |
+| `AUTH_CODE_TTL_SECS` | 60 | Codes |
+| `PENDING_AUTHORIZE_TTL_SECS` | 600 (10 min) | A sign-in in progress |
+| `MAGIC_LINK_TTL_SECS` | none; the shipped file sets 600 (10 min) | Magic-link codes |
+| `SESSION_TTL_SECS` | 604800 (7 days) | [Sessions](./sessions.md), absolute limit |
+| `SESSION_IDLE_TIMEOUT_SECS` | 1800 (30 min) | [Sessions](./sessions.md), idle limit |
 
 **Refresh family lifetime (RFC 139).** A refresh family stops working at the
 earlier of two deadlines: `created_at + REFRESH_TOKEN_TTL_SECS` (the absolute
@@ -199,6 +170,3 @@ endpoints and magic-link sign-in down until it is fixed.
 - **Introspection** reports a live family's `exp` as the earlier deadline, and a
   family past a deadline as inactive with `x_cesauth.family_state = "expired"`.
   Introspection never revokes.
-
-The short `AUTH_CODE_TTL_SECS` is why the beginner tutorial
-sometimes gets `invalid_grant` — the staged code expired mid-typing.

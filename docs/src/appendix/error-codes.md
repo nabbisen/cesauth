@@ -1,76 +1,48 @@
 # Error codes
 
-cesauth surfaces two classes of error to clients:
+Most endpoints answer errors with JSON such as `{"error":"invalid_grant"}`
+and no explanation. The reason is in the logs or the audit log; see
+[Error messages](../expert/generic-error-policy.md).
 
-1. **OIDC/OAuth2 standard error codes** — carried in the `error`
-   field of a JSON body or redirect query string.
-2. **HTTP status codes** — the transport-level signal.
+## `error` values
 
-## OIDC / OAuth2 error codes
+| Code | Status | Where | Meaning |
+|---|---|---|---|
+| `invalid_request` | 400 | Everywhere | Something is missing or malformed, including an unsupported `response_type`, or a missing CSRF token |
+| `invalid_request` | 429 | `/token`, `/introspect` and others | Too many requests; see `Retry-After` |
+| `invalid_client` | 401 | `/authorize`, `/token`, `/introspect` | Unknown client or wrong secret |
+| `invalid_grant` | 400 | `/token` | Code or refresh token unknown, expired, used, or not for this client |
+| `invalid_scope` | 400 | `/token` | A refresh asked for additional scopes |
+| `unsupported_grant_type` | 400 | `/token` | Not `authorization_code` or `refresh_token` |
+| `login_required` | Redirect | `/authorize` with `prompt=none` | The user has no session |
+| `server_error` | 500 | Everywhere | See the logs |
 
-Per RFC 6749, 6750, 7009, and OpenID Connect Core:
+Failed passkey requests also carry a `kind`; see
+[Passkeys](../expert/webauthn.md). `/userinfo` answers `401` with plain text
+and puts the code `invalid_token` in the `WWW-Authenticate` header.
 
-| Code                       | Meaning                                             | Typical cause               |
-|----------------------------|-----------------------------------------------------|------------------------------|
-| `invalid_request`          | Malformed or missing parameter                      | Missing `code`, bad JSON     |
-| `invalid_client`           | Client auth failed / client unknown                 | Wrong `client_secret`        |
-| `invalid_grant`            | Grant invalid, expired, revoked, or reused          | Expired auth code, reused refresh |
-| `unauthorized_client`      | Client not allowed to use this grant type           | `token_auth_method` mismatch |
-| `unsupported_grant_type`   | Grant type not implemented                          | e.g. `password`              |
-| `invalid_scope`            | Scope outside client whitelist                      | Client's `allowed_scopes` does not contain the requested |
-| `unsupported_response_type`| `response_type` ≠ `code`                            | Implicit/hybrid flow request |
-| `login_required`           | `prompt=none` but session is stale                  | SSO silent check             |
-| `interaction_required`     | Server cannot complete without user interaction     | Paired with `prompt=none`    |
-| `account_selection_required`| User must select an account                        | (not currently emitted)      |
-| `consent_required`         | Missing / stale consent                             | (not currently emitted)      |
+These standard codes are never sent: `unauthorized_client`,
+`unsupported_response_type`, `interaction_required`, `consent_required`,
+`account_selection_required`.
 
-## HTTP status codes
+The admin API uses its own words, for example `invalid_json`,
+`plan_inactive` or `quota_exceeded:max_organizations`.
 
-| Status | When                                                      |
-|--------|-----------------------------------------------------------|
-| `200`  | Success; or `/revoke` regardless (RFC 7009)               |
-| `204`  | Admin success with no body (`DELETE /admin/sessions/:id`) |
-| `302`  | Successful redirect (`/authorize` → `redirect_uri`, `/magic-link/verify` → `/` or redirect_uri) |
-| `400`  | `invalid_request`, `invalid_grant`, bad form body         |
-| `401`  | Missing or bad credentials on `/admin/*`                  |
-| `403`  | CSRF failure; admin key disabled                          |
-| `404`  | Unknown path; or `/__dev/*` with `WRANGLER_LOCAL≠"1"`     |
-| `409`  | `Conflict` from admin user creation (email already used)  |
-| `429`  | Rate limit exceeded                                       |
-| `500`  | Internal error. Check `wrangler tail` for the structured log |
+## Status codes
 
-## 500 debugging cheat sheet
+| Status | When |
+|---|---|
+| `200` | Done. `/revoke` always answers this. A `/magic-link/verify` **form** with a wrong code also does, and shows the form again. |
+| `201` | Created, in the admin API |
+| `204` | Done, nothing to return |
+| `302`, `303` | Continue at another address |
+| `400` | Wrong request, or a missing or wrong CSRF token |
+| `401` | Not signed in, wrong client secret, or an unknown or disabled admin token |
+| `403` | The role or permission is not sufficient, or a sign-out request from another site |
+| `404` | Does not exist. Also `/__dev/…` outside development mode. |
+| `409` | Conflicts with something that exists, or a limit of the plan is reached |
+| `429` | Too many requests |
+| `500`, `503` | A fault in cesauth or its storage |
 
-Every `/token` 500 now emits a structured log on the way out. The
-three most common forms:
-
-```
-{"lvl":"error","cat":"config","msg":"load_signing_key failed: …"}
-    → JWT_SIGNING_KEY secret is missing from .dev.vars / production secrets
-
-{"lvl":"error","cat":"crypto","msg":"JwtSigner::from_pem failed: …"}
-    → PEM is malformed (interrupted genpkey, truncated copy,
-      missing BEGIN/END markers)
-
-{"lvl":"warn","cat":"auth","msg":"exchange_code failed: <CoreError>"}
-    → Not actually a 500; this is a 400 invalid_grant with a
-      specific reason. CoreError::PreconditionFailed("…") is the
-      most detailed breadcrumb.
-```
-
-See [Troubleshooting](../beginner/troubleshooting.md) for the same
-symptoms in walkthrough form.
-
-## `PortError` → HTTP mapping
-
-| `PortError`                         | `CoreError` mapping           | HTTP status + OAuth code |
-|-------------------------------------|-------------------------------|--------------------------|
-| `NotFound`                          | `NotFound`                    | 404                      |
-| `Conflict`                          | `Conflict`                    | 409                      |
-| `PreconditionFailed("…")`           | Context-specific              | 400 `invalid_grant` typically |
-| `Unavailable`                       | `Internal`                    | 500                      |
-| `Serialization`                     | `Serialization`               | 500                      |
-
-The context-specific mapping for `PreconditionFailed` happens in
-`core::service::*`, not in the port layer. A port never speaks
-HTTP.
+For faults on a server, see the [Runbook](../deployment/runbook.md); for a
+local run, [Troubleshooting](../beginner/troubleshooting.md).

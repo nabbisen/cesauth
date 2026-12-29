@@ -12,6 +12,9 @@ place rather than a new row created.
 - Permanent (non-expiring) anonymous accounts.
 - Promotion via in-session "claim email" without re-verifying.
 
+> **Since then (2026-12-29).** There is no `ANONYMOUS_TENANT_ID` variable
+> and no token prefix. Trial users are always in the default tenant.
+
 ## Context
 
 Spec §3.3 introduces `AccountType::Anonymous` as a first-class

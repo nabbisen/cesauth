@@ -233,7 +233,7 @@ dev-backend: wrangler-installed
 # ── Tests ────────────────────────────────────────────────────────────────────
 
 ## Run all host-side tests (no WASM target required).
-## Matches the CI test command documented in CONTRIBUTING.md.
+## CI runs more than this: see docs/src/expert/contributing.md, Running tests.
 test:
 	cargo test -p cesauth-core \
 	           -p cesauth-frontend \

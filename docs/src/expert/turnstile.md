@@ -1,107 +1,57 @@
-# Turnstile integration
+# Rate limits and Turnstile
 
-cesauth integrates Cloudflare Turnstile as a **risk-escalation**
-control, not a blanket CAPTCHA. Honest users see zero challenges.
+## Rate limits
 
-## Design
+Five operations are limited. Each counter is a Durable Object with a fixed
+time window.
 
-`RateLimitDecision` returned by `RateLimitStore::hit(...)` carries
-two fields:
+| Operation | Counted per | Limit | Over the limit |
+|---|---|---|---|
+| `POST /magic-link/request` | Email address | 5 in 5 minutes | The normal "check your inbox" page. No mail is sent. |
+| `POST /magic-link/verify` | Sign-in attempt | 5 in 10 minutes | An error |
+| `POST /api/v1/anonymous/begin` | Client IP | 20 in 5 minutes | `429` |
+| `POST /token` with a refresh token | Token family | 5 in 60 seconds | `429` with `Retry-After` |
+| `POST /introspect` | Client | 600 in 60 seconds | `429` with `Retry-After` |
 
-```rust
-pub struct RateLimitDecision {
-    pub allowed:   bool,
-    pub escalate:  bool,   // ← this
-    pub resets_in: i64,
-}
-```
+Only the last two can be changed, with `REFRESH_RATE_LIMIT_THRESHOLD`,
+`INTROSPECTION_RATE_LIMIT_THRESHOLD` and their `…_WINDOW_SECS`. The others
+are constants in the code.
 
-`escalate=true` is set when the bucket is approaching its limit —
-the signal that cesauth should make the *next* request by this
-client cheaper to verify. The handler's response is:
+Authenticator-app codes have their own limit: five wrong codes end the
+sign-in attempt.
 
-1. Set a short-lived KV flag `turnstile:required:<bucket>` with TTL
-   matching the rate-limit window.
-2. While the flag is set, endpoints on that bucket read the
-   `cf-turnstile-response` form field, call the siteverify endpoint
-   via `HttpTurnstileVerifier`, and reject tokenless or failing
-   requests.
-3. After the window expires, the flag falls out and challenges
-   stop.
+**Everything else has no limit**, including passkey sign-in, the code
+exchange at `/token` and administrator login. If you need protection there,
+add a rate-limiting rule in Cloudflare in front of the Worker.
 
-## Why flag-based, not always-on
+## Turnstile
 
-A Turnstile widget on every form hit is:
+> **The challenge is not shown on any page today.** The server part below is
+> in place, but the sign-in page does not include the widget. Do not count
+> on Turnstile as a protection. See
+> [Known limitations](../known-limitations.md#signing-in).
 
-- **Accessibility-hostile.** Screen readers and slower connections
-  suffer for a rare attack surface.
-- **UX-hostile.** Users trained on "click this checkbox for no
-  reason" stop reading warnings.
-- **Not much more secure** for well-behaved traffic. The rate limit
-  is already the first line of defense.
+The design is to challenge only suspicious traffic. When a magic-link
+counter reaches three, cesauth sets a flag in KV for the rest of the
+window. While it is set, the request must carry a valid
+`cf-turnstile-response`:
 
-Gating on `escalate` means the challenge only appears during actual
-probing. A legitimate user who triggers the escalation once sees
-the challenge the *next* time, solves it, and the flag expires
-normally.
+| Situation | Result |
+|---|---|
+| No token | `400 invalid_request` |
+| Token present, `TURNSTILE_SECRET` not set | `500 server_error` |
+| Cloudflare rejects the token | `400 invalid_request` |
+| Token accepted | The request goes on |
 
-## Secrets
+The flag is set even if you have not configured Turnstile. Because no page
+shows the widget, further requests for that address fail until the window
+ends.
 
-| Secret               | Role                                              |
-|----------------------|---------------------------------------------------|
-| `TURNSTILE_SECRET`   | Server-side secret for the siteverify call        |
-| `TURNSTILE_SITEKEY`  | Public key embedded in the login page's Turnstile widget |
+`TURNSTILE_SITEKEY` is a public variable and `TURNSTILE_SECRET` a secret.
+Setting them does not change anything until the widget exists.
 
-`TURNSTILE_SITEKEY` is a non-secret `[vars]` entry in
-`wrangler.toml`; `TURNSTILE_SECRET` is a `wrangler secret put`.
+### Why not always
 
-`load_turnstile_secret` returns `Option<String>` — missing secret
-disables Turnstile entirely. This is intentional: you can run
-cesauth without Turnstile for local dev or a very small deployment
-by simply not setting the secret.
-
-## Siteverify
-
-```rust
-let req = SiteverifyRequest {
-    secret:   turnstile_secret,
-    response: form_field_token,
-    remoteip: client_ip,      // cf-connecting-ip header
-    idempotency_key: Some(handle),   // optional, for retries
-};
-let resp = HttpTurnstileVerifier.verify(&req).await?;
-if !resp.success { return Response::error("challenge failed", 403); }
-```
-
-`SiteverifyResponse::success` is the only bit that matters for the
-control flow. The returned `error-codes` array is logged but not
-surfaced to the user — the error body is deliberately terse to
-avoid telling an attacker whether the failure was "bad token",
-"expired token", or "duplicate token".
-
-## Buckets
-
-The bucket name in `turnstile:required:<bucket>` matches the
-rate-limit bucket. Current buckets:
-
-| Bucket                   | Protects                                    |
-|--------------------------|---------------------------------------------|
-| `magic_link_request`     | `POST /magic-link/request`                  |
-| `magic_link_verify`      | `POST /magic-link/verify`                   |
-| `webauthn_authn_start`   | `POST /webauthn/authenticate/start`         |
-| `admin_user_create`      | `POST /admin/users`                         |
-
-New endpoints should choose a bucket name that narrowly identifies
-the thing being abused (not "global"), so escalation on one flow
-does not impose Turnstile on unrelated flows.
-
-## Status of the wiring
-
-The `escalate` signal is **produced** by `RateLimitStore::hit`. The
-Turnstile enforcement around form routes is **implemented** in
-`crates/backend/src/routes/magic_link.rs` and the login page
-template, and gated by the flag-setting logic.
-
-What is still manual: tuning the `window_secs` / `threshold` per
-bucket for the production workload. See the rate-limit section of
-`wrangler.toml` for the current defaults.
+A challenge on every sign-in is a burden for people with screen readers and
+slow connections, and teaches users to click without reading. The rate limit
+is the first line of defence.

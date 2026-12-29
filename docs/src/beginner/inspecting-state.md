@@ -1,99 +1,55 @@
 # Inspecting state
 
-Three classes of state matter during local debugging:
+## The audit log
 
-1. **D1 rows** — users, OIDC clients, grants. Relational, persistent.
-2. **Audit log** — what cesauth did and why. R2-backed, append-only.
-3. **Operational logs** — live `wrangler tail` output. Not persisted.
-
-Each has its own inspection path.
-
-## D1 rows
+What happened, in the order it happened. In development mode there is a
+simple way to read it:
 
 ```sh
-# All tables. `.tables` is a sqlite3 interactive-shell meta-command
-# and is NOT understood by `wrangler d1 execute`, which takes only
-# real SQL. Query sqlite_master instead.
-wrangler d1 execute cesauth --local \
-  --command "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;"
-
-# User rows
-wrangler d1 execute cesauth --local \
-  --command 'SELECT id,email,status FROM users;'
-
-# Grants (refresh-token families that have ever been issued)
-wrangler d1 execute cesauth --local \
-  --command 'SELECT * FROM grants;'
+curl -s 'http://localhost:8787/__dev/audit?limit=20' | jq -c '.rows[] | [.seq, .kind, .subject]'
+curl -s 'http://localhost:8787/__dev/audit?kind=token_issued&body=1' | jq '.rows[0]'
 ```
 
-Common dot-command equivalents you might reach for in the sqlite3
-shell:
+The newest row comes first.
 
-| Interactive      | Working SQL                                                  |
-|------------------|--------------------------------------------------------------|
-| `.tables`        | `SELECT name FROM sqlite_master WHERE type='table';`         |
-| `.indexes`       | `SELECT name FROM sqlite_master WHERE type='index';`         |
-| `.schema users`  | `SELECT sql FROM sqlite_master WHERE name='users';`          |
-| `.schema`        | `SELECT sql FROM sqlite_master;`                             |
+| Parameter | Meaning |
+|---|---|
+| `kind`, `subject` | Only these |
+| `since`, `until` | Unix seconds |
+| `limit` | 20 unless given, at most 100 |
+| `body=1` | All columns |
 
-## Audit log
+This address answers `404` unless `WRANGLER_LOCAL="1"` is set in `.dev.vars`.
+On a server, use the [audit screen](../expert/audit-log-hash-chain.md).
 
-cesauth writes every security-relevant event to the `AUDIT` R2 bucket
-under `audit/YYYY/MM/DD/<uuid>.ndjson`. There is no `wrangler r2
-object list` subcommand in Wrangler v3 or v4 — only `get`, `put`, and
-`delete`. Instead, cesauth exposes a dev-only listing endpoint:
+## The database
 
 ```sh
-# Latest 20 events with bodies
-curl -s 'http://localhost:8787/__dev/audit?body=1&limit=20' | \
-  jq '.keys[] | {key, body}'
-
-# Filter by event kind
-curl -s 'http://localhost:8787/__dev/audit?body=1' | \
-  jq '[.keys[].body | select(.kind=="token_issued")]'
-
-# Narrow to a specific day
-curl -s 'http://localhost:8787/__dev/audit?prefix=audit/2026/04/23/' | \
-  jq .
+q() { wrangler d1 execute cesauth --local --command "$1"; }
+q "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;"
+q "SELECT id, email, status FROM users;"
+q "SELECT sql FROM sqlite_master WHERE name='users';"
 ```
 
-Query parameters:
+Commands of the `sqlite3` shell such as `.tables` do not work here.
+[Data model](../expert/data-model.md) describes the tables.
 
-| Param    | Default                       | Meaning                                |
-|----------|-------------------------------|----------------------------------------|
-| `prefix` | today (`audit/YYYY/MM/DD/`)   | R2 key prefix                          |
-| `limit`  | `20`, clamped to `100`        | Max objects                            |
-| `body=1` | off                           | Fetch each object's body as parsed JSON|
+## Sessions, codes and refresh tokens
 
-The endpoint returns `404` unless `WRANGLER_LOCAL="1"` is set in
-`.dev.vars`. Deployments MUST NOT set it.
+These are in Durable Objects, which cannot be queried. The table
+`user_sessions` lists the sessions, and the audit log shows what happened to
+tokens.
 
-## Operational logs
+## Logs
 
-Operational logs are different from the audit log: they describe
-**how** cesauth is running (latency, rate-limit escalations, storage
-hiccups), not what it authorized. Logs are structured JSON Lines
-that show up in `wrangler tail`:
+They appear in the terminal of `wrangler dev`, one JSON object per line. To
+see more, add this to `.dev.vars` and restart:
 
-```sh
-wrangler tail --format=pretty
+```text
+LOG_LEVEL="debug"
+LOG_EMIT_SENSITIVE="1"
 ```
 
-Knobs live in `.dev.vars`:
-
-```
-LOG_LEVEL="debug"            # default: info
-LOG_EMIT_SENSITIVE="1"       # default: 0
-```
-
-`LOG_LEVEL` accepts `trace`, `debug`, `info`, `warn`, `error`.
-`LOG_EMIT_SENSITIVE` gates the `Auth`, `Session`, and `Crypto`
-categories, which may carry user ids or credential ids. They are
-dropped by default because leaking them to a log aggregator is a
-subtle privacy problem; turn them on only for local triage.
-
-Restart `wrangler dev` after changing either value — `.dev.vars` is
-read once at boot.
-
-See [Operational logging](../expert/logging.md) for the category
-taxonomy and routing rules.
+Without the second line, messages about sign-in, sessions, keys and codes are
+left out, because they can contain personal data. See
+[Logging](../expert/logging.md).

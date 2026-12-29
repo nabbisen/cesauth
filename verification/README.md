@@ -6,6 +6,12 @@ workspace member (confirmed: `cargo check --workspace` does not see
 this directory at all), so it needed no `exclude` entry the way
 `fuzz/Cargo.toml` did.
 
+**Verdict: rejected.** The pilot did not justify its cost, and there will be
+no second target of this kind. The files remain until the
+[ROADMAP](../ROADMAP.md) item that decides about them is done. In particular,
+the output below does **not** show that the second obligation holds: without
+its `ensures` clause, the output is the same.
+
 **Scope.** One function, one obligation set, by RFC 183's own mandate.
 No second target.
 

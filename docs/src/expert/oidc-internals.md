@@ -1,74 +1,53 @@
-# OIDC internals
+# OAuth 2.0 and OpenID Connect
 
-> **v0.25.0 status note**: cesauth implements the OAuth 2.0
-> Authorization Code flow with PKCE today. OpenID Connect Core
-> 1.0 conformance requires `id_token` issuance, which is **not yet
-> implemented** — see [ADR-008](./adr/008-id-token-issuance.md)
-> for the v0.26.0 plan and
-> [`email-verification-audit.md`](./email-verification-audit.md)
-> for how this gap was discovered. The current discovery document
-> is RFC 8414 (OAuth 2.0 metadata), not OIDC Discovery 1.0.
-
-cesauth implements OAuth 2.0 with the Authorization Code flow
-plus PKCE, plus partial OIDC scaffolding (`/authorize` accepts
-`openid` scope, `nonce`, and `prompt` parameters; the JWT
-infrastructure issues EdDSA-signed access tokens). The remaining
-OIDC-required pieces — `id_token` issuance with claims sourcing
-from the user record — land in v0.26.0.
-
-The three deep-dive pages below cover the flow,
-the token lifecycle, and the `prompt` / `max_age` handling.
+cesauth is an OAuth 2.0 authorization server that also issues OpenID
+Connect ID tokens. This page says what it implements. If you are connecting
+an application, start with [Integrating an application](../integrating.md)
+instead.
 
 - [Authorization Code + PKCE](./oidc-authorization.md)
-- [Token issuance & refresh rotation](./oidc-tokens.md)
-- [`prompt` & `max_age` handling](./oidc-prompt-max-age.md)
+- [Tokens and refresh rotation](./oidc-tokens.md)
+- [`prompt` and `max_age`](./oidc-prompt-max-age.md)
 
-## Endpoints at a glance
+## Endpoints
 
-| Method | Path                                  | Purpose                          |
-|--------|---------------------------------------|----------------------------------|
-| GET    | `/.well-known/openid-configuration`   | Discovery document               |
-| GET    | `/jwks.json`                          | Public key set                   |
-| GET    | `/authorize`                          | Authorization Code + PKCE start  |
-| POST   | `/token`                              | Code exchange + refresh rotation |
-| POST   | `/revoke`                             | Token revocation (RFC 7009)      |
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/.well-known/openid-configuration` | Discovery document |
+| GET | `/jwks.json` | Public signing keys |
+| GET | `/authorize` | Starts a sign-in |
+| POST | `/token` | Exchanges a code, or rotates a refresh token |
+| GET, POST | `/userinfo` | Claims about the user ([does not work today](../known-limitations.md#signing-in)) |
+| POST | `/introspect` | Reports whether a token is active (RFC 7662; [access tokens do not work today](../known-limitations.md#signing-in)) |
+| POST | `/revoke` | Revokes a refresh token (RFC 7009) |
 
-## What cesauth implements
+## What is supported
 
-- **Flow**: Authorization Code with PKCE S256. `plain` is not
-  supported; `code_challenge_method=plain` is rejected with
-  `invalid_request`.
-- **Client auth**: `none` (public PKCE-only clients),
-  `client_secret_basic`, and `client_secret_post`.
-- **Scopes**: `profile`, `email`, plus any others the
-  `oidc_clients.allowed_scopes` whitelist permits. Pre-v0.25.0
-  also advertised `openid`; that's been removed pending id_token
-  issuance (see ADR-008, planned v0.26.0). The route accepts
-  `openid` in incoming requests for forward-compat with future
-  v0.26.0 RPs but doesn't emit anything that depends on it yet.
-- **Response types**: `code` only. `token` and `id_token` response
-  types (the implicit flow) are not supported. Note: this is the
-  *response_type* parameter; cesauth's id_token issuance gap
-  (no `id_token` *body field* in `/token` responses) is a
-  separate matter, designed in ADR-008 for v0.26.0.
-- **Response modes**: query. `fragment` and `form_post` are rejected.
-- **Signing**: EdDSA (Ed25519). The `kid` header rotates with the
-  signing-key table; old `kid`s remain in JWKS until their grace
-  window expires.
-- **Prompt**: `none` and `login`. `consent` and `select_account`
-  are rejected at validation with `invalid_request`.
-- **`max_age`**: supported. Sessions older than `max_age` force
-  re-authentication.
+| Topic | Supported | Not supported |
+|---|---|---|
+| Flow | Authorization Code | Implicit, hybrid, device, client credentials |
+| PKCE | `S256` | `plain` |
+| Response mode | Query string | `fragment`, `form_post` |
+| Client authentication | `none`, `client_secret_basic`, `client_secret_post` | Private key JWT, mutual TLS |
+| Signing | EdDSA with Ed25519 | RS256, ES256 |
+| `prompt` | `none`, `login` | `consent`, `select_account` |
+| Scopes | `openid`, `profile`, `email`, `offline_access` | Custom scopes have no effect of their own |
 
-## What is out of scope
+Some client libraries do not enable EdDSA by default. Check yours before
+you plan an integration.
 
-- SAML, OAuth 1.0, WS-Federation.
-- Implicit flow, hybrid flow.
-- Dynamic client registration (RFC 7591).
-- Device Authorization Grant (RFC 8628).
-- Request objects (`request` / `request_uri` parameters).
-- Federation (OpenID Connect Federation).
+There is no dynamic client registration, no request objects, and no
+federation with other identity providers. cesauth does not speak SAML.
 
-Any addition to this list should ship as a new route module that
-depends on a new set of ports; the core/adapter split means such
-additions are localized.
+## ID tokens
+
+`/token` returns an ID token when the granted scope contains `openid`, both
+when a code is exchanged and when a refresh token is rotated. The reasoning
+is in [ADR-008](./adr/008-id-token-issuance.md).
+
+## Signing keys
+
+Tokens are signed with the `JWT_SIGNING_KEY` secret, and carry the key id
+from the `JWT_KID` variable. `/jwks.json` lists every row of the
+`jwt_signing_keys` table. The two are not linked automatically: replacing a
+key is a [manual procedure](../deployment/secrets.md#jwt-signing-key).

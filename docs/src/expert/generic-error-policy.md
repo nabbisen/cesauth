@@ -1,59 +1,40 @@
-# Generic Error Policy
+# Error messages and what they reveal
 
-This document records the authentication error message policy for cesauth,
-implementing the PDF design requirement: "security-sensitive failures must
-not leak details; only the next actionable step should be explicit."
+An error must help the user without helping an attacker. The rule:
 
-## Policy principle
+> **Never tell someone who has not proved who they are whether an account
+> exists.**
 
-For any authentication or 2FA failure, the user-visible error message must
-not distinguish between:
-- "wrong credential" vs "credential not found"
-- "code expired" vs "code wrong"
-- "user has no TOTP" vs "TOTP code wrong"
+Details go to the operational log and the audit log, where only operators
+see them.
 
-This prevents probing attacks that enumerate users or guess code structures.
+## What each flow reveals
 
-## Audit table (v0.61.0)
+| Flow | What the user sees | Reveals that an account exists? |
+|---|---|---|
+| Requesting a magic link | "Check your inbox", always | No |
+| Requesting one too often | The same page | No |
+| Wrong, expired or used magic-link code | One message for all | No |
+| Passkey sign-in | A `kind`, such as `unknown_credential` | Only for a credential id the caller already has. Ids are long random values, so they cannot be guessed. |
+| Exchanging a code, refreshing | `invalid_grant` for every cause | No |
+| Revoking a token | `200`, always | No |
+| Introspection | `{"active":false}` for every cause | No |
 
-| Route | Error path | Message key | Leaks info? |
-|---|---|---|---|
-| `POST /login` (Passkey) | WebAuthn finish failure | `LoginPasskeyFailed` | ✅ No — generic |
-| `POST /magic-link/request` | Any email (existing or not) | `MagicLinkSentIntro` | ✅ No — always "sent" |
-| `POST /magic-link/verify` | Wrong/expired code | `MagicLinkMismatch` → `server_error` 500 | ⚠️ 500 leaks impl error vs auth failure |
-| `POST /me/security/totp/verify` | `BadCode` | `TotpVerifyWrongCode` | ✅ No — generic |
-| `POST /me/security/totp/verify` | `NoUserAuthenticator` | treated same as `Success` | ✅ No — state hidden |
-| `POST /me/security/totp/enroll/confirm` | `WrongCode` | `TotpEnrollWrongCode` | ✅ No — generic |
-| `POST /me/security/totp/recover` | recovery code mismatch | `TotpRecoveryInvalidCode` | ✅ No — generic |
+The passkey exception is deliberate. "This passkey is not registered here"
+helps a user who picked the wrong one, and an attacker learns nothing new.
 
-## Known gap (v0.61.0)
+## Timing
 
-**`POST /magic-link/verify` → `MagicLinkMismatch`** maps to HTTP 500 via
-`oauth_error_code_status()`. This is incorrect per RFC 6749 — an invalid
-code is a client error (400/401), not a server error (500). The correct
-mapping is `invalid_grant` + 400.
+A request for a known address can take a different time from one for an
+unknown address, because only the first sends mail. cesauth does not try to
+hide this. The rate limit makes it slow to exploit, but does not prevent it.
 
-**Fix in v0.62.0 (RFC 074)**: Change `MagicLinkMismatch` and `MagicLinkExpired`
-to map to `("invalid_grant", 400)` in `oauth_error_code_status()`.
+## When you add an error
 
-## Constant-time note
+1. Return a `CoreError`. `crates/backend/src/error.rs` maps it to a status
+   and an OAuth error code.
+2. Log the exact cause under a [sensitive category](./logging.md#categories).
+3. If two causes would tell an attacker something, map them to the same
+   response, and add a test that they are equal.
 
-`magic-link/verify` calls the `MagicLinkMailer` internal store lookup, which
-may return faster for non-existent codes. The current implementation does not
-apply a constant-time delay. Future hardening: pad response time to fixed
-floor (tracked in ROADMAP).
-
-## Invariant test
-
-`crates/backend/src/routes/me/totp/verify.rs` contains inline commentary that
-`NoUserAuthenticator` and `Success` use the same code path, ensuring that
-successful completion and "user enrolled nothing" produce identical HTTP responses.
-
-## Actionable next-steps rule
-
-Per PDF design: "only the actionable next step must be clear." Apply to all
-error messages:
-- ✅ TOTP wrong code: "That code didn't match. Try again." (next step: try again)
-- ✅ Passkey failure: "Authentication failed. Try again." (next step: try again)
-- ✅ Magic Link: "If that address is registered, a link has been sent." (next step: check email)
-- 🔜 Magic Link verify failure (RFC 074): return `invalid_grant` 400 with no detail body
+[Error codes](../appendix/error-codes.md) lists the responses.

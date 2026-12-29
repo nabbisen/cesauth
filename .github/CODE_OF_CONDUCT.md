@@ -46,7 +46,8 @@ an appointed representative at an event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior
-may be reported by opening private security advisory: https://github.com/nabbisen/cesauth/security/advisories/new. All complaints
+may be reported in private with this form, which is also used for
+security reports: https://github.com/nabbisen/cesauth/security/advisories/new. All complaints
 will be reviewed and investigated promptly and fairly. Maintainers
 are obligated to respect the privacy and security of the reporter
 of any incident.

@@ -1,96 +1,79 @@
 # Authorization Code + PKCE
 
-## Endpoint
-
-```
-GET /authorize
-```
+`GET /authorize` starts a sign-in. It either returns a code at once,
+because the user already has a session, or sends the user to `/login`.
 
 ## Parameters
 
-| Name                     | Required       | Notes                                    |
-|--------------------------|----------------|------------------------------------------|
-| `response_type`          | yes            | Must be `code`                           |
-| `client_id`              | yes            | Must exist in `oidc_clients`             |
-| `redirect_uri`           | yes            | Must be in `oidc_clients.redirect_uris`  |
-| `scope`                  | yes            | Subset of `oidc_clients.allowed_scopes`  |
-| `state`                  | recommended    | Echoed back on the callback              |
-| `nonce`                  | required for OIDC | Embedded in the ID token              |
-| `code_challenge`         | yes (PKCE)     | Base64url, 43–128 chars                  |
-| `code_challenge_method`  | yes (PKCE)     | `S256` only (`plain` rejected)           |
-| `prompt`                 | no             | `none` or `login`. `consent` / `select_account` are rejected. |
-| `max_age`                | no             | Force reauth if session is older         |
+| Name | Required | Notes |
+|---|---|---|
+| `response_type` | yes | Must be `code` |
+| `client_id` | yes | A registered client |
+| `redirect_uri` | yes | Must match a registered value exactly |
+| `code_challenge` | when the client requires PKCE, which is the default | Base64url SHA-256 of the verifier |
+| `code_challenge_method` | yes | `S256` |
+| `scope` | no | Space separated. Include `openid` to get an ID token. |
+| `state` | no, but send it | Returned unchanged. Your application must check it. |
+| `nonce` | no, but send it | Copied into the ID token. Your application must check it. |
+| `prompt` | no | [`none` or `login`](./oidc-prompt-max-age.md) |
+| `max_age` | no | [Seconds](./oidc-prompt-max-age.md) |
+
+The scope is **not** compared with the client's `allowed_scopes`. See
+[Known limitations](../known-limitations.md#tokens-and-sessions).
 
 ## Flow
 
-```
-/authorize hit
-    │
-    ├── validate AR (client exists, redirect_uri whitelisted, scope allowed,
-    │                PKCE present, prompt/max_age understood)
-    │
-    ├── read __Host-cesauth_session cookie → check ActiveSessionStore.status
-    │
-    ├─ if session is Active AND satisfies max_age AND prompt ≠ login:
-    │    ├── mint AuthCode, put into AuthChallenge DO
-    │    ├── 302 to redirect_uri?code=...&state=...
-    │    └── DONE
-    │
-    └─ else (cold path):
-         ├── create Challenge::PendingAuthorize, put into AuthChallenge DO
-         ├── set __Host-cesauth_pending=<handle> cookie
-         ├── render the login page (200 OK)
-         └── (user authenticates via magic link or passkey;
-              `post_auth::complete_auth` takes the parked AR,
-              mints the code, and 302s to redirect_uri)
+```text
+GET /authorize
+  ├─ check the client, redirect_uri, PKCE, prompt and max_age
+  │    └─ on failure: JSON error, no redirect
+  ├─ read the session cookie, ask the ActiveSession object about it
+  │
+  ├─ usable session
+  │    └─ 302 to redirect_uri?code=…&state=…
+  │
+  ├─ no usable session, prompt=none
+  │    └─ 302 to redirect_uri?error=login_required&state=…
+  │
+  └─ no usable session
+       ├─ store the request in an AuthChallenge object
+       ├─ set the __Host-cesauth_pending cookie
+       └─ 302 to /login
+              └─ after sign-in: 302 to redirect_uri?code=…&state=…
 ```
 
-## Validation outcomes
+A session is usable when its cookie verifies, it has not been revoked, it is
+recent enough for `max_age`, and the client did not send `prompt=login`.
 
-Errors observable before `redirect_uri` is validated return an
-HTML error page (not a redirect — RFC 6749 §3.1.2.6). Errors
-observable after validation are returned as
-`redirect_uri?error=<code>&state=<state>`.
+## Errors
 
-| Observable error                 | Mapping                                   |
-|----------------------------------|-------------------------------------------|
-| Missing / unknown `client_id`    | HTML error, status 400                    |
-| `redirect_uri` not whitelisted   | HTML error, status 400                    |
-| `response_type` ≠ `code`         | 302 to error redirect with `unsupported_response_type` |
-| Missing / unsupported PKCE       | 302 error redirect with `invalid_request` |
-| Scope outside whitelist          | 302 error redirect with `invalid_scope`   |
-| `prompt=none` + session stale    | 302 error redirect with `login_required`  |
-| `prompt=consent`/`select_account`| 302 error redirect with `invalid_request` |
+Apart from `login_required`, errors are shown to the user as JSON and are
+**not** sent to your `redirect_uri`:
 
-## Session short-circuit
+| Problem | Response |
+|---|---|
+| Unknown or missing `client_id` | `401 {"error":"invalid_client"}` |
+| `redirect_uri` not registered | `400 {"error":"invalid_request"}` |
+| `response_type` is not `code` | `400 {"error":"invalid_request"}` |
+| PKCE missing, or not `S256` | `400 {"error":"invalid_request"}` |
+| `prompt=consent` or `select_account` | `400 {"error":"invalid_request"}` |
 
-When a logged-in user bounces back to `/authorize` from a new client,
-cesauth skips the login page entirely if three conditions hold:
+This differs from RFC 6749, which asks for most errors to be redirected.
+Your application will not hear about them, so test your request first.
 
-1. The `__Host-cesauth_session` cookie verifies against
-   `SESSION_COOKIE_KEY`.
-2. `ActiveSessionStore::status(session_id)` returns `Active`.
-3. `session.authenticated_at + max_age >= now`, if `max_age` is
-   given.
+## Codes
 
-If so, `post_auth::complete_auth` runs on the parked AR directly,
-mints a code, and returns a 302. The user sees an instant redirect.
+A code works once and expires after `AUTH_CODE_TTL_SECS`, 60 seconds by
+default. It is bound to the client, the `redirect_uri` and the PKCE
+challenge. If two requests redeem the same code at the same time, exactly
+one succeeds, because the code lives in a Durable Object that handles one
+request at a time.
 
-When `prompt=login` is specified the short-circuit is skipped on
-purpose: the client is telling cesauth to force fresh
-authentication.
+## The pending cookie
 
-## Why `__Host-cesauth_pending` is unsigned
-
-The pending cookie carries a single UUID — a handle into the
-`AuthChallenge` DO. The DO entry is what actually carries the AR.
-Even if an attacker forges or substitutes the cookie, the worst case
-is they point at a handle that does not exist (or belongs to
-someone else) — and the DO rejects `take` on a handle whose bound
-IP / user-agent hash does not match. Signing the handle itself
-would add a second layer of verification for a value that is
-already bound server-side.
-
-The session cookie, by contrast, is signed: it carries user identity
-claims directly, so forgery there would let an attacker assume a
-session. See [Session cookies](./sessions.md).
+`__Host-cesauth_pending` holds only a random handle that points to the
+stored request. It is not signed, because it says nothing about who the user
+is: someone who changes it can at most lose the request, and guessing
+another person's handle is not practical. The stored request is deleted when
+it is used, or after `PENDING_AUTHORIZE_TTL_SECS`, 10 minutes by default.
+It is not tied to an IP address or browser.

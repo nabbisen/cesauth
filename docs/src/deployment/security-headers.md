@@ -1,159 +1,81 @@
 # Security response headers
 
-cesauth attaches a fixed set of HTTP response headers to every
-response, configured per ADR-007. This chapter explains what
-headers ship by default, how to override them, and when an
-operator might want to.
+The Worker adds security headers to the responses it produces. This page
+lists them and the settings that change them. The design is in
+[ADR-007](../expert/adr/007-security-response-headers.md).
 
-## What's there by default
+## What is sent
 
-Every response (HTML, JSON, error 404/500, anything) carries:
+On every normal Worker response:
 
-- `X-Content-Type-Options: nosniff` — disables MIME sniffing.
-- `Referrer-Policy: strict-origin-when-cross-origin` — sends
-  full URL on same-origin requests, origin-only on cross-origin
-  HTTPS, nothing on cross-origin HTTP.
-- `Strict-Transport-Security: max-age=63072000; includeSubDomains`
-  — 2 years, applies to all subdomains. **No `preload` by
-  default** (see below if you want it).
-- `Permissions-Policy: ...` — disables camera, microphone,
-  geolocation, payment, USB, magnetometer, gyroscope,
-  accelerometer, MIDI, serial, bluetooth, fullscreen, and
-  picture-in-picture for the cesauth origin and any frames it
-  embeds.
+| Header | Value |
+|---|---|
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` (server-rendered console pages: `no-referrer`) |
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains` |
+| `Permissions-Policy` | Turns off camera, microphone, geolocation, payment, USB and similar features |
 
-Additionally, HTML responses (`Content-Type: text/html`) carry:
+HTML responses also carry:
 
-- `Content-Security-Policy: ...` — defense against XSS. The
-  default policy is restrictive (`default-src 'none'`), but
-  cesauth's existing HTML routes (login page, OIDC authorize
-  page, admin console) **set their own CSP** because their
-  templates use inline `<style>` and `<script>` blocks. Those
-  per-route policies use `'unsafe-inline'` and are visible in
-  the response headers. A future release will migrate to a
-  nonce-based CSP that doesn't need `'unsafe-inline'`.
-- `X-Frame-Options: DENY` — clickjacking defense. Belt-and-
-  suspenders with `frame-ancestors 'none'` in CSP.
+| Header | Value |
+|---|---|
+| `Content-Security-Policy` | Per page; scripts and styles need a nonce that changes on every request |
+| `X-Frame-Options` | `DENY` |
 
-## Opting into HSTS preload
+No page uses `'unsafe-inline'`. The browser pages allow
+`'wasm-unsafe-eval'`, which WebAssembly needs; it does not permit
+JavaScript `eval`.
 
-If you want your domain in browsers' preload list (so first-
-visit users are HTTPS-only without prior contact):
+Two kinds of response do **not** carry them:
 
-1. Confirm your deployment is HTTPS-only with no fallback to
-   HTTP. The preload list is **hard to leave** — your domain
-   becomes browser-baked-in.
-2. Set the env var:
-   ```toml
-   [vars]
-   SECURITY_HEADERS_STS = "max-age=63072000; includeSubDomains; preload"
-   ```
-3. Submit your domain to <https://hstspreload.org>.
+- Files under `/assets/`, which Cloudflare serves without running the
+  Worker.
+- A bare `500` caused by a failure outside the normal response path, such
+  as a missing required variable.
 
-The default `max-age=63072000; includeSubDomains` (without
-`preload`) is the right value for any deployment that's not
-sure they want preload. Don't set `preload` casually.
+> `includeSubDomains` applies below the hostname cesauth runs on. If you
+> serve cesauth from a bare domain such as `example.com`, it covers all of
+> your subdomains.
 
-## Overriding the CSP
+## Checking a deployment
 
-The `SECURITY_HEADERS_CSP` env var sets the **fallback** CSP —
-the policy applied to HTML responses that don't carry their
-own. cesauth's existing routes (login, authorize, admin console)
-override this anyway, so this knob mostly affects future routes
-and any custom routes added by a fork.
-
-If you have a legitimate need for a different default CSP — for
-example, you're embedding cesauth's pages inside a known partner
-frame — set:
-
-```toml
-[vars]
-SECURITY_HEADERS_CSP = "default-src 'self'; frame-ancestors https://partner.example"
-```
-
-This won't override the per-route CSPs; those would need to be
-patched separately.
-
-## Disabling HTML-only headers (debugging)
-
-For local development or debugging, you can disable CSP and
-X-Frame-Options entirely:
-
-```toml
-[vars]
-SECURITY_HEADERS_DISABLE_HTML_ONLY = "true"
-```
-
-The match is **strict** — only the exact string `"true"`
-(case-insensitive) disables. Typos like `"yes"`, `"1"`, `"True!"`
-do nothing. This is intentional: a one-character typo in your
-config should not silently disable security headers.
-
-**Do not set this in production.** The deployment-guide
-production checklist (`docs/src/deployment/preflight.md`)
-includes verifying this knob is unset.
-
-The universal headers (`X-Content-Type-Options`,
-`Strict-Transport-Security`, `Referrer-Policy`,
-`Permissions-Policy`) **cannot** be disabled via this knob.
-They're cheap and apply to every response type. To disable
-them, you'd have to fork the worker.
-
-## Verifying in production
+Use a `GET`. A `HEAD` request (`curl -I`) is answered `405` and is missing
+the page headers.
 
 ```sh
-curl -sI https://<your-cesauth-host>/login | grep -iE \
+curl -s -D - -o /dev/null https://auth.example.com/login | grep -iE \
   'content-security|x-frame|x-content|referrer|strict-transport|permissions'
 ```
 
-You should see all six headers. If any are missing, check:
+You should see all six. The same command against
+`/.well-known/openid-configuration` shows the first four.
 
-1. Is the `cesauth-backend` build at v0.23.0 or newer?
-2. Did the deploy use the latest wrangler.toml?
-3. Are you hitting the right origin (not Cloudflare's edge
-   cache returning a stale response)? Cache should not affect
-   this — security headers are added per-response by the
-   worker, but a misconfigured cache rule could in theory
-   strip them. Check `Cache-Control` on the response.
+## Settings
 
-## Verifying for a JSON endpoint
+All three are optional variables.
 
-```sh
-curl -sI https://<your-cesauth-host>/.well-known/openid-configuration | grep -iE \
-  'content-security|x-frame|x-content|referrer|strict-transport|permissions'
-```
+**`SECURITY_HEADERS_STS`** replaces the `Strict-Transport-Security` value,
+for example to add `preload`. Browsers build the preload list in, and
+leaving it takes months, so add it only on purpose.
 
-For a JSON endpoint you should see four headers (the universal
-set), not six. **No CSP**, **no X-Frame-Options** — those are
-HTML-only.
+**`SECURITY_HEADERS_CSP`** replaces the *fallback* policy, used by pages
+that do not set their own: the admin sign-in page, the magic-link result
+pages and some error pages. The browser pages and the server-rendered
+console set their own policy, and this does not change them. In your
+value:
 
-## Routes with custom CSPs (v0.23.0)
+- `{nonce}` is replaced with the request's nonce value. Write it as
+  `'nonce-{nonce}'`.
+- Without that placeholder, the nonce is added to any `script-src` and
+  `style-src` you list, and `'unsafe-inline'` is removed.
 
-These three routes set their own `Content-Security-Policy`
-because their templates use inline `<style>`/`<script>`:
-
-- `GET /login`
-- `GET /authorize`
-- `GET /admin/console/*`
-
-Each of these uses `'unsafe-inline'` for `style-src` and (for
-login + authorize) `script-src`. A planned future release will
-migrate to nonces; until then, this is a known limitation
-documented in ADR-007 §Q3.
-
-When a request lands on one of these routes, the middleware
-detects the route's CSP via the response's existing
-`Content-Security-Policy` header and does **not** apply the
-fallback. The other security headers (universal + X-Frame-Options)
-still apply.
+**`SECURITY_HEADERS_DISABLE_HTML_ONLY`** set to `"true"` drops the fallback
+policy and `X-Frame-Options` from the pages that rely on them. It is for
+debugging. The [pre-flight checklist](./preflight.md#e--configuration)
+confirms it is unset.
 
 ## See also
 
-- [ADR-007](../expert/adr/007-security-response-headers.md)
-  — design rationale and decision summary.
-- [SECURITY.md](../../../.github/SECURITY.md) — vulnerability
-  disclosure policy and security contact.
-- [CSRF audit (v0.24.0)](../expert/csrf-audit.md) — the
-  parallel-track audit done alongside this header rollout.
-- Mozilla Observatory: <https://observatory.mozilla.org/> —
-  external automated check of your deployment's headers.
+- [Security policy](https://github.com/nabbisen/cesauth/blob/main/.github/SECURITY.md)
+  — how to report a vulnerability.
+- [CSRF model](../expert/csrf.md)

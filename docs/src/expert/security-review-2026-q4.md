@@ -109,11 +109,9 @@ this review**, and because `0.98.0` shipped without one.
 
 **Severity**: Medium · **Disposition: closed at `0.103.0` (RFC 187)**
 **Surface**: `crates/core/src/ports/audit.rs`, 127 `write_owned` call sites
-(the 125 recorded below was a regex artifact; the real figure, from a parser,
-is 127)
 
 `subject` is the log's only principal column and `subject_contains` its only
-principal filter. Across 125 write sites it carries two meanings: the acting
+principal filter. Across 127 write sites it carries two meanings: the acting
 principal for most kinds, and **the affected user where the actor is a
 background job or an admin acting on someone else**. `DeletionExecuted` records
 the deleted user while the acting admin's id is passed to `execute_deletion` on
@@ -132,8 +130,8 @@ all in `0.103.0`. The verifier-scope gap the same RFC uncovered is **F-7**.
 
 **Severity**: Low (documentation; informational for assurance)
 **Surface**: `docs/src/expert/route-contracts.md`
-**Status**: known, recorded at `0.98.0`; **15 of 42** kinds named there are
-produced nowhere, measured against `EventKind`'s own string mapping.
+**Disposition: closed 2026-12-29.** Every kind in the table is now one that
+`EventKind` produces. As recorded at `0.98.0`, 15 of 42 were not.
 
 This is the file every route gate reads, so a wrong cell is a wrong premise for
 anyone reasoning about coverage. Nine look like stale renames and six have no
@@ -147,14 +145,14 @@ row that owns this.
 
 ### F-5: a truncated export announces itself to a reader who is not there
 
-**Severity**: Low · **Disposition: open, rowed**
+**Severity**: Low · **Disposition: closed at `0.110.0`** (the file name says `TRUNCATED`)
 `audit_export.rs` sets `x-cesauth-export-truncated: true` — a **response
 header**, which a browser download discards, and the form POST is the only path
 a human uses. An operator who receives a short file has no way to learn why.
 
 ### F-6: a refused clean walk has no console reader
 
-**Severity**: Low · **Disposition: open, rowed**
+**Severity**: Low · **Disposition: closed at `0.110.0`** (the audit-chain screen shows it)
 `0.98.0` stamps `clean_walk_refused_at` durably and logs it at error level —
 the strongest available signal that a wholesale rewrite may have occurred — and
 **no console surface displays it.** The operator sees the standing alarm, not

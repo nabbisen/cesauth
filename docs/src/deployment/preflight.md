@@ -1,247 +1,122 @@
 # Pre-flight checklist
 
-This is the consolidated "did I forget anything" list before
-deploying cesauth to production for the first time, or before
-promoting a major version bump.
+Confirm this list before the first production deploy and before a large
+upgrade. It holds only the checks. The procedure is in
+[Your first production deployment](./production.md), and each item links
+to its own chapter where there is one.
 
-It exists because the rest of the Deployment section is organized
-by topic (Wrangler, Secrets, Cron, etc.) and an operator
-mid-deploy doesn't want to read each in full to confirm one
-missing step. Use this page as a cross-cutting confirmation;
-follow the linked chapter for the actual procedure.
+If you use named environments, add `--env production` to every `wrangler`
+command below ([why](./environments.md)).
 
-**This page assumes you've read [Migrating from local to
-production](./production.md) at least once.** It does not repeat
-the rationale — only the checks.
+## A — Cloudflare account and billing
 
-## Cloudflare plan tier (RFC 025)
+- [ ] The account is on the **Workers Paid** plan. The Durable Object
+      classes in `wrangler.toml` cannot be deployed on Free, and the daily
+      maintenance run can exceed Free limits.
+- [ ] R2 is enabled. One bucket is bound (`cesauth-assets`); cesauth does
+      not use it yet, but the binding must resolve.
+- [ ] If you deploy from CI, the API token can edit Workers scripts, KV,
+      R2 and D1, and nothing more.
+- [ ] Billing alerts are on. The table to watch is `audit_events`.
 
-cesauth is designed for the **Paid plan**.
+## B — Resources
 
-The authentication hot path (`/authorize`, `/token`, `/introspect`,
-`/revoke`, login flows) fits comfortably within Free-plan limits.
-The daily cron maintenance passes — sweep, audit chain verification,
-session-index audit, audit retention, session-index repair — rely on
-per-invocation budgets that only Paid provides:
+- [ ] The D1 `database_id` and KV `id` in `wrangler.toml` are real values,
+      not `REPLACE_WITH_…`.
+- [ ] The R2 bucket named in `wrangler.toml` exists.
 
-| Limit | Free | Paid | cesauth cron uses |
-|---|---|---|---|
-| Subrequests per invocation | 50 | 1 000 | up to ~1 100 (session-index audit, full batch) |
-| D1 queries per invocation  | 50 | 1 000 | up to ~1 050 (audit retention, full batch) |
-| Worker gzip size           | 3 MiB | 10 MiB | ≤ 2.5 MiB (CI-budgeted; see `BUNDLE_SIZE_BUDGET.md`) |
-| CPU per invocation (HTTP)  | 10 ms | 30 s | nominal |
-| CPU per invocation (cron)  | 30 s | 30 s | nominal |
+## C — Schema
 
-**Free-plan operators** can run cesauth with reduced cron batch sizes.
-Set the following env vars before deploying to fit within 50 subrequests:
-
-```toml
-# wrangler.toml — Free-plan tuning
-[vars]
-SESSION_INDEX_AUDIT_BATCH_LIMIT  = "30"
-SESSION_INDEX_REPAIR_BATCH_LIMIT = "30"
-```
-
-Audit retention and sweep are D1-only; they fit within Free limits at
-their default batch sizes (100 rows).
-
-> A Free-plan-optimized default configuration is tracked as a future
-> enhancement.  The current defaults are sized for Paid.
-
-## A — Cloudflare account & billing
-
-- [ ] Cloudflare account created with the Workers Paid plan
-      (Durable Objects require it).
-- [ ] R2 enabled on the account (cesauth uses two R2 buckets:
-      audit + assets).
-- [ ] Account-level API token issued for Wrangler with
-      `User:User Details:Read`, `Workers Scripts:Edit`,
-      `Workers KV Storage:Edit`, `Workers R2 Storage:Edit`,
-      `Workers D1:Edit`, `Account Settings:Read`.
-- [ ] Billing alerts configured (Cloudflare dashboard →
-      Manage Account → Billing). v0.32.0+: D1 row growth
-      (especially `audit_events`) is the surface to watch on
-      a small account; D1 free-tier ceiling is 500 MB.
-
-## B — Resources provisioned
-
-Each item below corresponds to one binding in `wrangler.toml`. See
-[Wrangler configuration → Bindings](./wrangler.md#bindings) for the
-full table.
-
-- [ ] **D1 database** created (`wrangler d1 create cesauth-prod`).
-      Database ID copied into `wrangler.toml` under
-      `[[d1_databases]]`.
-- [ ] **KV namespace** created
-      (`wrangler kv namespace create CACHE`). ID copied under
-      `[[kv_namespaces]]`.
-- [ ] **R2 assets bucket** created (`cesauth-assets-prod`).
-      v0.32.0+: only the assets bucket is needed; the v0.31.x
-      audit bucket binding was removed when audit moved to D1
-      (ADR-010).
-- [ ] Durable Objects: nothing to provision; the four classes
-      are declared in `wrangler.toml` and provisioned on first
-      deploy.
-
-## C — Schema applied
-
-- [ ] All migrations applied to remote D1:
+- [ ] Nothing is left to apply:
       ```sh
-      wrangler d1 migrations apply cesauth-prod
+      wrangler d1 migrations list cesauth --remote
       ```
-      (No `--local`.)
-- [ ] Verify migration count matches the `migrations/` directory:
-      ```sh
-      ls migrations/ | wc -l
-      wrangler d1 execute cesauth-prod --remote \
-        --command="SELECT count(*) FROM d1_migrations;"
-      ```
-      The two numbers must match.
 
-## D — Secrets set
+## D — Secrets
 
-Run `wrangler secret list --env production` and confirm each:
+- [ ] `wrangler secret list` shows:
+  - [ ] `JWT_SIGNING_KEY`
+  - [ ] `SESSION_COOKIE_KEY`
+  - [ ] `ADMIN_API_KEY`
+  - [ ] `TOTP_ENCRYPTION_KEY`, if users may enrol authenticator apps
+  - [ ] the mail settings, if you use the HTTPS provider
+- [ ] Every value is also in your own secret store. Cloudflare cannot show
+      them again.
+- [ ] None of them is reused from local development or staging.
 
-- [ ] `JWT_SIGNING_KEY` — Ed25519 PKCS#8 PEM. Generate with
-      `openssl genpkey -algorithm ed25519`.
-- [ ] `SESSION_COOKIE_KEY` — 48 random bytes, base64.
-- [ ] `ADMIN_API_KEY` — opaque bearer for `/admin/*`.
-- [ ] `TURNSTILE_SECRET` — only if Turnstile is enabled (see
-      [Turnstile integration](../expert/turnstile.md)).
-- [ ] `MAGIC_LINK_MAIL_API_KEY` — only if a real mail provider
-      is wired (see [`production.md` Step 7](./production.md)).
+A missing secret does not fail the deploy. It fails the requests that need
+it.
 
-The first three are non-negotiable — every deploy fails closed
-without them.
+## E — Configuration
 
-## E — `[vars]` set
-
-Run `cat wrangler.toml | grep -A50 '\[vars\]'` and confirm:
-
-- [ ] `ISSUER` is set to your **production** issuer URL
-      (e.g. `https://auth.example.com`). Must match the
-      `iss` claim every client validates.
-- [ ] `JWT_KID` matches a row in `jwt_signing_keys` whose
-      `retired_at` is NULL.
-- [ ] `WEBAUTHN_RP_ID`, `WEBAUTHN_RP_NAME`, `WEBAUTHN_RP_ORIGIN`
-      set to your production origin.
-- [ ] `WRANGLER_LOCAL = "0"`. Never `"1"` in any deployed env.
-- [ ] `LOG_EMIT_SENSITIVE = "0"` unless a specific incident
-      response says otherwise.
-- [ ] TTLs (`ACCESS_TOKEN_TTL_SECS`, `REFRESH_TOKEN_TTL_SECS`,
-      etc.) reviewed against your security posture.
-- [ ] `REFRESH_TOKEN_IDLE_TIMEOUT_SECS` (refresh idle window, RFC 139)
-      reviewed, and not greater than `REFRESH_TOKEN_TTL_SECS` (the absolute
-      cap). `"0"` disables the idle window. **Nothing checks this at deploy
-      time:** an invalid pair deploys and looks healthy, then every request
-      that loads configuration (`/token`, `/authorize` and `/magic-link/request`
-      among them) fails with `500` until it is corrected, so this is the place
-      to catch it.
+- [ ] `ISSUER` is the public URL, with no trailing slash.
+- [ ] `WEBAUTHN_RP_ID` and `WEBAUTHN_RP_ORIGIN` match that hostname.
+- [ ] `JWT_KID` names a row in `jwt_signing_keys` that holds the public
+      half of the current `JWT_SIGNING_KEY`.
+- [ ] `TOTP_ENCRYPTION_KEY_ID` is set if the TOTP key is.
+- [ ] `WRANGLER_LOCAL` is `"0"`.
+- [ ] `LOG_EMIT_SENSITIVE` is `"0"`.
+- [ ] `SECURITY_HEADERS_DISABLE_HTML_ONLY` is not set.
+- [ ] `REFRESH_TOKEN_IDLE_TIMEOUT_SECS` is not greater than
+      `REFRESH_TOKEN_TTL_SECS`. Nothing checks this at deploy time: an
+      invalid pair deploys, then most endpoints answer `500`
+      ([details](../expert/oidc-tokens.md#ttls)).
+- [ ] `SESSION_TTL_SECS` and `SESSION_IDLE_TIMEOUT_SECS` suit your users.
+      The defaults are 7 days and 30 minutes.
+- [ ] `AUDIT_RETENTION_DAYS` covers your legal requirement. By default,
+      audit rows older than 365 days are **deleted**.
 
 ## F — Cron Triggers
 
-- [ ] `wrangler.toml` has the `[triggers]` block:
-      ```toml
-      [triggers]
-      crons = ["0 4 * * *"]
-      ```
-      Without this, the v0.18.0 anonymous-trial retention sweep
-      never runs and anonymous users accumulate indefinitely.
-      See [Cron Triggers](./cron-triggers.md).
+- [ ] `wrangler.toml` contains `[triggers]` with `crons = ["0 4 * * *"]`.
+      It ships that way. See [Cron Triggers](./cron-triggers.md).
 
-## G — Custom domain & TLS
+## G — Custom domain and TLS
 
-- [ ] Custom domain configured for the Worker (Cloudflare
-      dashboard → Workers & Pages → cesauth → Triggers →
-      Custom Domains, NOT Routes — see
-      [Custom domains & DNS](./custom-domains.md) for why).
-- [ ] TLS edge certificate active for that domain.
-- [ ] DNS A/AAAA/CNAME pointed at Cloudflare and proxied
-      (orange cloud).
+- [ ] The hostname is attached as a **Custom Domain**, not a Route
+      ([why](./custom-domains.md)).
+- [ ] `https://` on that hostname answers with a valid certificate.
 
-## H — Mail provider
+## H — Mail
 
-- [ ] `MAGIC_LINK_MAIL_API_KEY` set if production users will
-      authenticate via Magic Link (the most common case).
-- [ ] The mail-delivery code path no longer logs the OTP
-      plaintext into the audit channel — see
-      [`production.md` Step 7](./production.md). The dev
-      shortcut is a release blocker.
+- [ ] One route from [Email delivery](./email-delivery.md) is configured.
+- [ ] A magic link sent to a real address arrived.
 
-## I — Dependency hygiene
+## I — Dependencies
 
-- [ ] `cargo audit` runs clean against the latest advisory
-      database:
+- [ ] `cargo audit` is clean.
+- [ ] The `audit.yml` workflow is green on the commit you deploy.
+
+## J — Smoke tests after the deploy
+
+- [ ] The issuer matches:
       ```sh
-      cargo install cargo-audit
-      cargo audit
+      curl -s https://auth.example.com/.well-known/openid-configuration | jq -r .issuer
       ```
-- [ ] `.github/workflows/audit.yml` is on the repo's main
-      branch and green.
-
-## J — Smoke tests
-
-After `wrangler deploy`:
-
-- [ ] Discovery doc resolves and `issuer` matches:
+- [ ] The signing key is listed:
       ```sh
-      curl -s https://auth.example.com/.well-known/openid-configuration \
-        | jq -r .issuer
+      curl -s https://auth.example.com/jwks.json | jq -r '.keys[].kid'
       ```
-- [ ] JWKS resolves and contains the expected `kid`:
+- [ ] The sign-in page renders in a browser. A blank page means
+      `make build-frontend` was not run before the deploy.
+- [ ] The developer endpoints are closed (expect `404`):
       ```sh
-      curl -s https://auth.example.com/jwks.json \
-        | jq -r '.keys[].kid'
+      curl -s -o /dev/null -w '%{http_code}\n' https://auth.example.com/__dev/audit
       ```
-- [ ] Magic-link delivery actually delivers (issue an OTP, watch
-      it arrive in the inbox, NOT in `wrangler tail`).
-- [ ] Anonymous trial begin works:
-      ```sh
-      curl -sS -X POST https://auth.example.com/api/v1/anonymous/begin
-      ```
-- [ ] (24h+ after deploy) Cron Trigger fired at least once —
-      check Workers & Pages → cesauth → Settings → Triggers.
+- [ ] The day after, the daily maintenance run
+      [is recorded](./cron-triggers.md#checking-that-it-ran).
 
 ## K — Backup baseline
 
-- [ ] First D1 export captured and stored in safe long-term
-      storage (NOT in the same Cloudflare account):
+- [ ] A first export is stored outside this Cloudflare account:
       ```sh
-      wrangler d1 export cesauth-prod --remote --output cesauth-baseline.sql
+      wrangler d1 export cesauth --remote --output cesauth-baseline.sql
       ```
-      See [Backup & restore](./backup-restore.md).
 
-## L — Communication
+## L — People
 
-- [ ] On-call schedule defined; runbook URL bookmarked
-      (see [Day-2 operations runbook](./runbook.md)).
-- [ ] Status page or incident-comms channel chosen.
-- [ ] Disaster-recovery contact list (Cloudflare support tier,
-      DNS registrar, mail provider) in a place that survives
-      cesauth itself being down.
-
----
-
-## Tier-by-tier readiness
-
-If you cannot tick everything in this list, here's how cesauth
-degrades:
-
-| Missing | Effect |
-|---|---|
-| Section A | Deploy fails (no Workers Paid → no DOs → no `wrangler deploy`). |
-| Section B | Deploy fails or runtime crashes on first request to a missing binding. |
-| Section C | Schema-shaped errors at runtime; users cannot register. |
-| Section D | Token verification fails; sessions cannot start. |
-| Section E | `WRANGLER_LOCAL` accidents leak dev surfaces; `ISSUER` mismatch breaks every client. |
-| Section F | Anonymous trials accumulate; storage grows unboundedly. |
-| Section G | Browsers refuse the origin; WebAuthn / cookies break. |
-| Section H | Magic-link delivery: configure `MAILER_PROVIDER_URL` / `MAILER_API_KEY` or a service binding. OTP is **not** stored in audit (RFC 030). |
-| Section I | Deploying with known-CVE deps. **Critical incident posture.** |
-| Section J | Silent failure invisible until users complain. |
-| Section K | First incident has no recovery path. |
-| Section L | First incident is reactive instead of routine. |
-
-The first deploy that fails any of A–E is normal and recoverable.
-A deploy that fails H or I in production is a **postmortem-grade
-event** — write it up.
+- [ ] Someone is on call, and has the [runbook](./runbook.md) bookmarked.
+- [ ] The emergency contacts are written down somewhere that does not
+      depend on cesauth being up.
+- [ ] You have read [Known limitations](../known-limitations.md) and told
+      the teams affected.

@@ -1,116 +1,124 @@
 # Secrets & environment variables
 
-cesauth has two parallel secret stores:
+Secrets and plain variables are read by the same Worker, but live in
+different places:
 
-| Where           | When                    | Tooling               |
-|-----------------|-------------------------|-----------------------|
-| `.dev.vars`     | Local development       | text file, git-ignored |
-| Cloudflare side | `wrangler deploy` target | `wrangler secret put` |
+| | Local development | Production |
+|---|---|---|
+| Secrets | `.dev.vars` at the repository root | `wrangler secret put NAME` |
+| Variables | `[vars]` in `wrangler.toml`; `.dev.vars` overrides | `[vars]` in `wrangler.toml` |
 
-Both are read via the same `env.secret("NAME")` call in the Worker.
-Neither file nor API distinguishes which backed the value.
+`.dev.vars` is git-ignored. Never commit it.
+[First local run](../beginner/first-local-run.md) shows how to create one.
 
-## `.dev.vars` (local)
+Production secrets cannot be read back. **Store each value in your own
+secret store before you set it.**
 
-Lives at the repo root. Dotenv syntax:
+## Secrets
 
-```
-# Comments are fine
-JWT_SIGNING_KEY="-----BEGIN PRIVATE KEY-----
-MC4CAQ...==
------END PRIVATE KEY-----
-"
+| Name | Required | Purpose | Generate with |
+|---|---|---|---|
+| `JWT_SIGNING_KEY` | yes | Signs access and ID tokens. Ed25519, PKCS#8 PEM. | `openssl genpkey -algorithm ed25519` |
+| `SESSION_COOKIE_KEY` | yes | Signs session cookies. At least 16 bytes. | `openssl rand -base64 48` |
+| `ADMIN_API_KEY` | for setup | The first administrator credential for `/admin/*`. | `openssl rand -hex 32` |
+| `TOTP_ENCRYPTION_KEY` | for TOTP | Encrypts authenticator-app secrets. Exactly 32 bytes, standard base64. See [TOTP](./totp.md). | `openssl rand -base64 32` |
+| `TURNSTILE_SECRET` | no | Checks Turnstile responses. See [Turnstile](../expert/turnstile.md) before you set it. | Cloudflare dashboard |
+| `MAILER_PROVIDER_URL` | one mail option | Provider endpoint. See [Email delivery](./email-delivery.md). | your provider |
+| `MAILER_PROVIDER_AUTH_HEADER` | with the above | The full `Authorization` header value. | your provider |
+| `MAILER_PROVIDER_FROM_ADDRESS` | with the above | Sender address. | |
+| `MAILER_PROVIDER_FROM_NAME` | no | Sender name. | |
 
-SESSION_COOKIE_KEY="<base64 random>"
+Removing `ADMIN_API_KEY` disables only that key. Admin tokens issued in the
+console keep working; [disable those too](../expert/admin-operations.md#admin-tokens).
 
-ADMIN_API_KEY="dev-admin-secret-change-me"
+Older notes mention `MAGIC_LINK_MAIL_API_KEY` and
+`MAILER_API_KEY`. The code reads neither.
 
-WRANGLER_LOCAL="1"
-LOG_LEVEL="debug"
-LOG_EMIT_SENSITIVE="1"
-```
+## Variables
 
-Wrangler/Miniflare uses `dotenv` v15+, which supports real newlines
-inside double quotes. An older shell write-path that produces `\n`
-escapes also works because `load_signing_key` in
-`crates/backend/src/config.rs` normalizes both forms.
+All values are strings. The first group must be set, or most requests
+answer `500`; the shipped `wrangler.toml` sets them all.
 
-`.dev.vars` is listed in `.gitignore`. Never commit it.
+| Name | Shipped value | Meaning |
+|---|---|---|
+| `ISSUER` | `https://auth.example.com` | The `iss` of every token. Exact public URL, no trailing slash. |
+| `JWT_KID` | `cesauth-2026-01` | Key id stamped on tokens. Must match a `jwt_signing_keys` row. |
+| `ACCESS_TOKEN_TTL_SECS` | `600` | Access-token lifetime. |
+| `REFRESH_TOKEN_TTL_SECS` | `2592000` | Absolute lifetime of a refresh-token family (30 days). |
+| `MAGIC_LINK_TTL_SECS` | `600` | Magic-link code lifetime. |
+| `WEBAUTHN_RP_ID` | `auth.example.com` | Hostname passkeys are bound to. |
+| `WEBAUTHN_RP_NAME` | `cesauth` | Name shown when a passkey is created. |
+| `WEBAUTHN_RP_ORIGIN` | `https://auth.example.com` | Origin of the sign-in pages. |
 
-## `wrangler secret put` (production)
+The rest are optional:
 
-```sh
-openssl genpkey -algorithm ed25519 | wrangler secret put JWT_SIGNING_KEY
-openssl rand -base64 48 | tr -d '\n' | wrangler secret put SESSION_COOKIE_KEY
-openssl rand -hex 24 | wrangler secret put ADMIN_API_KEY
-```
-
-For multi-environment deploys, target explicitly:
-
-```sh
-wrangler secret put JWT_SIGNING_KEY --env production
-wrangler secret put JWT_SIGNING_KEY --env staging
-```
-
-Secrets are stored encrypted on Cloudflare's side and are not
-readable back. To rotate, put a new value; the old one is
-overwritten atomically.
-
-## The full secret inventory
-
-| Name                      | Required | Used for                                          |
-|---------------------------|----------|---------------------------------------------------|
-| `JWT_SIGNING_KEY`         | yes      | Signing access + ID tokens                        |
-| `SESSION_COOKIE_KEY`      | yes      | HMAC-signing session cookies                      |
-| `ADMIN_API_KEY`           | yes      | Bearer for `/admin/*` (set empty string to disable admin surface) |
-| `TURNSTILE_SECRET`        | no       | Siteverify call                                   |
-| `MAGIC_LINK_MAIL_API_KEY` | no*      | Mail provider API key (real delivery, still TODO)|
-
-*`MAGIC_LINK_MAIL_API_KEY` is not yet consumed in this build. See
-[Security → Pre-production release gates](../expert/security.md).
-
-## The full `[vars]` inventory
-
-| Name                         | Default             | Meaning                                   |
-|------------------------------|---------------------|-------------------------------------------|
-| `ISSUER`                     | `https://auth.example.com` | Must match the discovery doc's `issuer` |
-| `JWT_KID`                    | `cesauth-2026-01`   | Stamped on every issued JWT               |
-| `ACCESS_TOKEN_TTL_SECS`      | `600`               | JWT `exp` offset                          |
-| `REFRESH_TOKEN_TTL_SECS`     | `2592000`           | Refresh family absolute cap (RFC 139): ends a family this long after creation, however often it is rotated. Must be positive |
-| `REFRESH_TOKEN_IDLE_TIMEOUT_SECS` | `1209600`      | Refresh family idle window (RFC 139): ends a family not rotated for this long. `0` disables it; must not exceed `REFRESH_TOKEN_TTL_SECS`. An invalid pair is not caught at deploy: it fails every request that loads configuration with `500` (see [OIDC tokens](../expert/oidc-tokens.md#ttls)) |
-| `MAGIC_LINK_TTL_SECS`        | `600`               | OTP validity                              |
-| `SESSION_TTL_SECS`           | `2592000`           | Session cookie lifetime                   |
-| `PENDING_AUTHORIZE_TTL_SECS` | `300`               | `/authorize` cold-path park               |
-| `AUTH_CODE_TTL_SECS`         | `300`               | Auth-code validity                        |
-| `RP_ID`                      | `auth.example.com`  | WebAuthn RP ID                            |
-| `RP_NAME`                    | `cesauth demo`      | Displayed during passkey registration     |
-| `RP_ORIGIN`                  | `https://auth.example.com` | WebAuthn origin check             |
-| `TURNSTILE_SITEKEY`          | (empty)             | Public sitekey for the widget             |
-| `LOG_LEVEL`                  | `info`              | `trace` / `debug` / `info` / `warn` / `error` |
-| `LOG_EMIT_SENSITIVE`         | `0`                 | Gates Auth/Session/Crypto log categories  |
-| `WRANGLER_LOCAL`             | `0`                 | MUST be `0` in any deployed environment   |
+| Name | Default | Meaning |
+|---|---|---|
+| `SESSION_TTL_SECS` | `604800` | Absolute session lifetime (7 days). |
+| `SESSION_IDLE_TIMEOUT_SECS` | `1800` | Ends a session unused for this long (30 minutes). `0` disables it. |
+| `REFRESH_TOKEN_IDLE_TIMEOUT_SECS` | `1209600` | Ends a refresh family not used for this long (14 days). `0` disables it. Must not exceed `REFRESH_TOKEN_TTL_SECS`; [an invalid pair breaks most endpoints](../expert/oidc-tokens.md#ttls). |
+| `PENDING_AUTHORIZE_TTL_SECS` | `600` | How long an `/authorize` request waits for the user to sign in. |
+| `AUTH_CODE_TTL_SECS` | `60` | Authorization-code lifetime. |
+| `REFRESH_RATE_LIMIT_THRESHOLD` | `5` | Refreshes allowed per family per window. `0` disables. |
+| `REFRESH_RATE_LIMIT_WINDOW_SECS` | `60` | That window. |
+| `INTROSPECTION_RATE_LIMIT_THRESHOLD` | `600` | Introspections allowed per client per window. `0` disables. |
+| `INTROSPECTION_RATE_LIMIT_WINDOW_SECS` | `60` | That window. |
+| `TOTP_ENCRYPTION_KEY_ID` | none | Label stored beside each TOTP secret. Set it with the key. |
+| `TURNSTILE_SITEKEY` | empty | Read, but no page shows the widget yet. |
+| `AUDIT_RETENTION_DAYS` | `365` | Audit rows older than this are deleted daily. `0` keeps them. |
+| `AUDIT_RETENTION_TOKEN_INTROSPECTED_DAYS` | `30` | Meant to delete introspection rows sooner. [Has no effect today](../known-limitations.md#operations). |
+| `AUDIT_EXPORT_MAX_ROWS` | `10000` | Most rows one audit export returns. |
+| `SESSION_INDEX_AUTO_REPAIR` | `false` | `true` lets the daily run repair the session index; otherwise it only reports. |
+| `SESSION_INDEX_REPAIR_BATCH_LIMIT` | `1000` | Rows checked per repair run. |
+| `SECURITY_HEADERS_CSP` | built in | Fallback policy. See [Security headers](./security-headers.md). |
+| `SECURITY_HEADERS_STS` | built in | `Strict-Transport-Security` value. |
+| `SECURITY_HEADERS_DISABLE_HTML_ONLY` | unset | Debugging only. |
+| `LOG_LEVEL` | `info` | `trace`, `debug`, `info`, `warn` or `error`. |
+| `LOG_EMIT_SENSITIVE` | `0` | `1` also logs the `auth`, `session`, `crypto` and `magic` categories. |
+| `WRANGLER_LOCAL` | `0` | Opens developer endpoints and prints sign-in codes. **Never `1` on a deployed Worker.** |
 
 ## Rotation
 
-**JWT signing key** rotation is the most operationally complex:
+`wrangler secret put` takes effect at once. It does not wait for the next
+deploy.
 
-1. Generate the new key locally; compute its base64url public form.
-2. Insert the new row in `jwt_signing_keys` (with `retired_at NULL`).
-3. `wrangler secret put JWT_SIGNING_KEY` with the new PEM.
-4. Update `JWT_KID` in `wrangler.toml` `[vars]` to the new kid.
-5. `wrangler deploy`.
-6. After the grace window (at least one `REFRESH_TOKEN_TTL_SECS`),
-   mark the old kid retired:
+### JWT signing key
+
+Do this in a quiet period. The new key goes live at step 3 and the new
+`JWT_KID` at step 4, so tokens issued between the two carry the old key id
+and are rejected by clients.
+
+1. Generate the key and derive `$PUBKEY`, as in
+   [step 4 of the first deployment](./production.md#step-4--generate-the-signing-key),
+   with a new key id such as `cesauth-2026-07`.
+2. Register the public half, and set the new `JWT_KID` in `wrangler.toml`:
    ```sh
-   wrangler d1 execute cesauth --command \
-     "UPDATE jwt_signing_keys SET retired_at=strftime('%s','now') WHERE kid='<old>';"
+   wrangler d1 execute cesauth --remote --command "
+     INSERT INTO jwt_signing_keys (kid, public_key, alg, created_at, retired_at)
+     VALUES ('cesauth-2026-07', '$PUBKEY', 'EdDSA', strftime('%s','now'), NULL);"
    ```
-   JWKS will continue to serve the retired key until clients have
-   rotated through it.
+3. Replace the private key: `wrangler secret put JWT_SIGNING_KEY < "$KEY"`
+4. Immediately run `make build-frontend && wrangler deploy`.
+5. When the last old token has expired (one `ACCESS_TOKEN_TTL_SECS`, 10
+   minutes by default, plus the time your clients cache `/jwks.json`),
+   delete the old row:
+   ```sh
+   wrangler d1 execute cesauth --remote --command \
+     "DELETE FROM jwt_signing_keys WHERE kid = 'cesauth-2026-01';"
+   ```
 
-**Session key** rotation is simpler: `wrangler secret put
-SESSION_COOKIE_KEY` invalidates all sessions on the next
-`/authorize` hit. Do it intentionally; it is a global sign-out.
+**Setting `retired_at` does not retire a key.** cesauth currently ignores
+that column: the key stays in `/jwks.json` and is still trusted. Deleting
+the row is the only way to stop trusting it.
 
-**Admin key** rotation: `wrangler secret put ADMIN_API_KEY`. Any
-in-flight admin API clients must be updated simultaneously.
+If the old key leaked, delete its row right after step 4 and follow
+[Disaster recovery](./disaster-recovery.md#a-jwt-signing-key-leaked).
+
+### Other secrets
+
+| Secret | Effect of replacing it |
+|---|---|
+| `SESSION_COOKIE_KEY` | Signs everyone out. |
+| `ADMIN_API_KEY` | The old key stops working. Update your scripts. |
+| `TOTP_ENCRYPTION_KEY` | **Locks out every user with an authenticator app.** See [TOTP](./totp.md#replacing-the-encryption-key) first. |
+| `MAILER_PROVIDER_AUTH_HEADER` | The next mail uses the new value. |

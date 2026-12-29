@@ -2,6 +2,9 @@
 
 **Status**: **Accepted (v0.38.0)**.
 
+> **Since then (2026-12-29).** `/token` also authenticates clients now (RFC
+> 137), and the `jsonwebtoken` and `rsa` packages are gone since 0.44.0.
+
 **Context**: cesauth has supported the issuance and rotation
 of OAuth 2.0 access + refresh tokens since v0.4. Resource
 servers consuming those tokens have had two paths to verify

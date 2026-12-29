@@ -2,6 +2,11 @@
 
 **Status**: Accepted (v0.23.0)
 
+> **Since then (2026-12-29).** Pages now use a nonce instead of
+> `'unsafe-inline'` (RFC 006, 0.52.0). `crates/worker` is now
+> `crates/backend`. See [Security
+> headers](../../deployment/security-headers.md).
+
 **Context**: cesauth serves HTML (`/login`, `/admin/console/*`,
 `/admin/tenancy/*`, `/admin/t/*`, OAuth `/authorize` consent
 pages) and JSON (`/api/v1/*`, `/oauth/token`, `/.well-known/*`).

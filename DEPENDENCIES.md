@@ -1,32 +1,16 @@
-# Dependency Upgrade Status
+# Dependencies
 
-Last audited: 2026-05-21 (v0.80.2)
-
-This document tracks intentionally held dependencies and the conditions
-needed to upgrade them.  Run `cargo update --dry-run --verbose` to
-regenerate the "Unchanged" list.
+Which tools and dependencies are pinned or held back, why, and when to look
+again. Last reviewed: 2026-12-29 (0.111.0).
 
 ---
 
 ## Mockup import source (RFC 131 R2a)
 
-`crates/frontend/src/view_models/`, `icons/`, and `components/primitives/`
-are imported from the `cesauth-mockup` repository
-(`~/Desktop/cesauth/cesauth-mockup-git`), pinned at:
-
-```
-commit df3d9d0e62b101736a53c09da50093d104312d11
-tag    v0.14.0
-```
-
-The mockup repository is frozen (read-only reference), not archived — RFC 131
-§10 q3. No further commits are made to it; fixes belong in this tree. R2a
-imports `view_models` (651 LOC, 7 files) and `icons` (136 LOC, 1 file) in
-full, plus 16 of 19 `components/primitives` files (702 LOC total across all
-17 imported files, `mod.rs` included) — `permission_denied.rs` and
-`suspended_notice.rs` are excluded, deferred to R2b, because they depend on
-the mockup's Leptos-reactive locale mechanism (RFC 131 §5 R2, RFC 132 §13
-q1). Re-verify this hash before importing anything further from the mockup.
+`crates/frontend/src/view_models/`, `icons/` and `components/primitives/`
+came from a separate mockup repository, at tag `v0.14.0`, commit
+`df3d9d0e62b101736a53c09da50093d104312d11`. That repository is frozen. The
+copies here are the originals now; change them here.
 
 ---
 
@@ -38,13 +22,14 @@ here and the install sites reference this section.
 
 | Tool | Pin | Install sites | Why |
 |---|---|---|---|
-| `trunk` | **0.21.14** | `.github/workflows/trunk-release-build.yml`, `worker-build.yml` (both jobs), `browser-tests.yml` | RFC 131 C1-R5 |
+| `trunk` | **0.21.14** | `trunk-release-build.yml`, `worker-build.yml` (both jobs), `browser-tests.yml`, `bundle-size.yml`, `credentialed-flows.yml` in `.github/workflows/` | RFC 131 C1-R5 |
 | `worker-build` | `0.8.4` | `wrangler.toml` | RFC 131 C1-131 |
 | `worker` (crate) | `=0.8.3` | `Cargo.toml` | RFC 134 |
 | `@playwright/test` | `1.63.0` | `e2e/package.json` + committed `package-lock.json` | RFC 131 R5 §9 |
 | `axe-playwright` | `2.2.2` | `e2e/package.json` + committed `package-lock.json` | RFC 131 R5 §9 |
 | `mdbook` | **0.5.4** | `.github/workflows/docs.yml` | RFC 138 D1 |
 | `wrangler` | **4.131.2** | root `package.json` + committed `package-lock.json`; `wranglerVersion` in `bundle-size.yml` | RFC 138 D2 |
+| Binaryen (`wasm-opt`) | **version_123** | `Makefile` (`BINARYEN_VERSION`) | RFC 130 |
 | `twiggy` | **0.8.0** | `.github/workflows/bundle-size.yml` (`cargo install twiggy --version 0.8.0 --locked`) | 0.109.0-release-machinery handoff T5. **0.7.0 (the then-latest at install time) panics** ("should not parse the same key into multiple items") on this project's wasm, built with `--enable-bulk-memory`; 0.8.0 does not. Pinned past that finding, not picked arbitrarily. |
 
 **wrangler, 4.131.2 (RFC 138 D2, 2026-09-15).** wrangler is the deploy tool,
@@ -85,50 +70,28 @@ crates.io's `max_stable_version` that day, so the pin changed nothing on the
 day it landed. It freezes out the next release: 0.22.0 was in beta, and an
 unpinned install would have taken it the moment it went stable.
 
-**Bumping Trunk:** change all four `cargo install trunk --version` lines
-together (three files; `worker-build.yml` has two), update the table above,
+**Bumping Trunk:** change all six `cargo install trunk --version` lines
+together (`grep -rn 'install trunk' .github`), and the two in
+`README.md` and `docs/src/beginner/prerequisites.md`, update the table above,
 and re-run `make build-frontend` plus the `trunk-release-build` filename
 assertion before merging — 4a was a version difference that only showed up in
 emitted output.
 
 ---
 
-## Added in v0.81.0 (RFC 116 — security-type baseline)
-
-| Crate | Version | Scope | Rationale |
-|---|---|---|---|
-| `zeroize` | 1.x | `cesauth-core` production | `RawSecret` zeroizes its heap buffer on drop. Zero transitive additions; the crate is `no_std`-compatible and widely reviewed. |
-
----
-
-## Applied in v0.80.1 — v0.80.2
-
-| Crate | Before | After | Notes |
-|---|---|---|---|
-| `either` | 1.15.0 | 1.16.0 | Minor; patch applied |
-| `num-conv` | 0.2.1 | 0.2.2 | Patch applied |
-| `pin-project` + internal | 1.1.12 | 1.1.13 | Patch applied |
-| `worker` + macros + sys | 0.8.1 | 0.8.3 | Minor; Workers runtime fixes |
-| `zerofrom` | 0.1.7 | 0.1.8 | Patch applied |
-| `leptos` | =0.8.2 | =0.8.19 | See §Leptos below |
-| `leptos_router` | =0.8.2 | =0.8.13 | Separate cadence; highest stable |
-
----
-
 ## Accepted advisories
 
-Recorded in `.cargo/audit.toml` with per-entry justification. Owner-accepted
-2026-09-02. Both are `unmaintained` advisories, not vulnerabilities.
+The full reasoning for each is in `.cargo/audit.toml`.
 
-| Advisory | Crate | Why accepted | Revisit when |
-|---|---|---|---|
-| RUSTSEC-2024-0436 | `paste` 1.0.15 | Leptos-internal; `paste` is itself a `proc-macro` crate, so it runs at compile time and never links into the wasm32 artifact. No upgrade path of ours — `pastey` would have to be adopted by Leptos upstream. | Leptos 0.9.x adoption, or reclassification as a vulnerability |
-| RUSTSEC-2026-0173 | `proc-macro-error2` 2.0.1 | Leptos-internal. Not itself a proc-macro crate, but every dependency path to it terminates in one (`leptos_macro`, `leptos_router_macro`, `reactive_stores_macro`, `syn_derive`) — verified with `cargo tree -i`. Links into host-side macro expansion only. | Leptos 0.9.x adoption, or reclassification |
+| Advisory | Crate | Kind | Why accepted | Look again when |
+|---|---|---|---|---|
+| RUSTSEC-2026-0387 | `crypto-bigint` 0.5.5 | **Vulnerability** (timing) | Only secret inputs are at risk. cesauth uses it only to check passkey signatures, with public keys. | cesauth ever signs with P-256, or `p256` is upgraded |
+| RUSTSEC-2026-0620 | `curve25519-dalek` 4.1.3 | **Vulnerability** (wrong result with AVX-512) | Mitigated: the affected code is not in the production build, and all builds are set to the `serial` backend. | `ed25519-dalek` 3 is adopted, which is the real fix |
+| RUSTSEC-2026-0543 | `chrono` | Unmaintained | Comes only through `worker` | `worker` drops it |
+| RUSTSEC-2024-0436 | `paste` 1.0.15 | Unmaintained | Used by Leptos while compiling; not in the product | Leptos 0.9 |
+| RUSTSEC-2026-0173 | `proc-macro-error2` 2.0.1 | Unmaintained | The same | Leptos 0.9 |
 
-Both reach the tree only through `cesauth-frontend`'s `csr` feature, which is
-off by default. This is why `cargo deny check` passes while `cargo audit`
-flagged them: `deny` walks the workspace dependency graph, `audit` reads the
-`Cargo.lock` union across all targets and features.
+`deny.toml` lists the first two as well.
 
 **Fixed rather than accepted:** RUSTSEC-2026-0190 (`anyhow` → 1.0.104, RFC 125
 T8) and RUSTSEC-2026-0221 (`event-listener` → 5.4.2). The latter arrived via
@@ -139,75 +102,23 @@ ignore entry — check for one before accepting any future advisory.
 
 ## Held dependencies
 
-### Leptos (partially resolved)
+### Leptos
 
-**Current:** `leptos =0.8.19`, `leptos_router =0.8.13`
-
-The original hold (RFC 115 §2) was due to a reported
-`getrandom 0.3` / `uuid 1.18` issue on Workers wasm32 builds in
-Leptos 0.8.6+.  The workspace already carries `getrandom 0.4.2` via
-`uuid = { features = ["js"] }` in `cesauth-core`, which makes the
-`wasm_js` feature available globally (Cargo features are additive).
-
-**Host-side** `cargo check` passes with `leptos =0.8.19`.  The
-wasm32/Trunk build still needs end-to-end verification (`trunk build`
-against `wasm32-unknown-unknown`).  Until that is done, treat the
-pin as unverified for production.
-
-**To upgrade further:** `leptos 0.9.x` is the next major series;
-wait for stable release.  No action needed at present.
+`leptos` is pinned to `=0.8.19` and `leptos_router` to `=0.8.13`. CI builds
+the browser app with them and tests it in a browser on every push. The next
+series is 0.9; wait for a stable release.
 
 ---
 
-### RustCrypto suite — **BLOCKED** by `ed25519-dalek 2.x`
+### RustCrypto suite, held by `ed25519-dalek` 2
 
-| Crate | Current | Latest | Blocker |
-|---|---|---|---|
-| `sha2` | 0.10.9 | 0.11.0 | `ed25519-dalek 2.x` requires `sha2 ^0.10` |
-| `sha1` | 0.10.6 | 0.11.0 | Same |
-| `hmac` | 0.12.1 | 0.13.0 | Same |
-| `crypto-common` | 0.1.6 | 0.1.7 | Same |
-| `pkcs8` | 0.10.2 | 0.11.0 | `ed25519-dalek 2.x` requires `pkcs8 ^0.10` |
-| `rand_core` | 0.6.4 | 0.10.1 | `ed25519-dalek 2.x` requires `rand_core ^0.6` |
+`ed25519-dalek` 2.2.0 signs and checks the JWTs. It requires the older
+series of `sha2`, `sha1`, `hmac`, `pkcs8`, `rand_core` and
+`crypto-common`, so all of them move together with version 3.
 
-`ed25519-dalek` is the JWT signing library for cesauth's Ed25519 keys.
-Version `2.2.0` (current) hard-pins the entire RustCrypto 0.10/0.12
-suite.  Version `3.0.0` (pre-release as of 2026-05-21; `3.0.0-pre.7`)
-is expected to use the newer crypto series.
-
-**Action:** When `ed25519-dalek 3.0.0` stable ships, upgrade the
-entire suite in one batch:
-
-```
-ed25519-dalek  2.x → 3.x
-sha2           0.10 → 0.11
-sha1           0.10 → 0.11
-hmac           0.12 → 0.13
-crypto-common  0.1  → 0.2
-pkcs8          0.10 → 0.11
-rand_core      0.6  → 0.10
-```
-
-Check the `ed25519-dalek` release notes for API changes in the JWT
-signing path (`crates/core/src/oidc/jwt.rs`).
-
----
-
-### `rusqlite` — major version jump
-
-**Current:** 0.32.1  **Latest:** 0.39.0  (7 major versions behind)
-
-`rusqlite` is used only by `cesauth-migrate-test` (the migration chain
-integration test runner).  It is not in the production Workers binary.
-
-**Upgrade path:**
-1. Check `rusqlite` 0.39 changelog for API changes.
-2. Update `crates/migrate-test/Cargo.toml`.
-3. Verify all 31 migration chain tests pass.
-4. Ship as an isolated patch.
-
-Low risk because `rusqlite` is test-only, but the gap is large enough
-to warrant a dedicated upgrade commit.
+That upgrade is also the real fix for RUSTSEC-2026-0620. It touches the audit
+hash chain, TOTP, PKCE and passkeys, so it gets its own RFC and release.
+The signing code is in `crates/core/src/jwt/signer.rs`.
 
 ---
 

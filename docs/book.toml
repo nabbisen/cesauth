@@ -15,8 +15,8 @@ create-missing = false
 [output.html]
 default-theme       = "light"
 preferred-dark-theme = "navy"
-git-repository-url  = ""     # set when the repo is published
-edit-url-template   = ""     # likewise
+git-repository-url  = "https://github.com/nabbisen/cesauth"
+edit-url-template   = "https://github.com/nabbisen/cesauth/edit/main/docs/{path}"
 additional-css      = []
 
 # We keep the generated book out of git; CI can rebuild it on demand.

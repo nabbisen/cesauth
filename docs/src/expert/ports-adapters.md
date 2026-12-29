@@ -1,136 +1,90 @@
-# Ports & adapters pattern
+# Ports and adapters
 
-cesauth follows the hexagonal architecture pattern: the domain
-(`core`) defines operations as traits, and adapters (one in-memory,
-one Cloudflare) implement them. This chapter is the canonical
-reference for how and why.
+A **port** is a trait in `core` that says what the rules need. An
+**adapter** implements it: `adapter-cloudflare` for production,
+`adapter-test` in memory for tests.
 
-## `core` defines the ports
+## Ports are named after what they do
 
-`core` declares trait-based persistence ports in `src/ports/`. Each
-port is named after a domain operation, not a storage technology:
+There is no general "key-value store" trait. Each port offers only the
+operations its callers need:
 
-- `AuthChallengeStore` — `put`, `peek`, `take`, `bump_magic_link_attempts`
-- `RefreshTokenFamilyStore` — `init`, `rotate`, `revoke`, `peek`
-- `ActiveSessionStore` — `start`, `touch`, `status`, `revoke`
-- `RateLimitStore` — `hit`, `reset`
-- `UserRepository`, `ClientRepository`, `AuthenticatorRepository`,
-  `GrantRepository`, `SigningKeyRepository`
-- `AuditSink`, `CacheStore`
+| Port | Main operations | Production |
+|---|---|---|
+| `AuthChallengeStore` | `put`, `peek`, `take`, `bump_magic_link_attempts` | Durable Object |
+| `RefreshTokenFamilyStore` | `init`, `rotate`, `revoke`, `peek` | Durable Object |
+| `ActiveSessionStore` | `start`, `touch`, `status`, `revoke`, `list_for_user` | Durable Object |
+| `RateLimitStore` | `hit`, `reset` | Durable Object |
+| `UserRepository`, `ClientRepository`, `AuthenticatorRepository`, `GrantRepository`, `SigningKeyRepository` | Read and write rows | D1 |
+| `AuditEventRepository` | Append to and read the chain | D1 |
+| `AuditChainCheckpointStore`, `CacheStore` | Read, write | KV |
+| `MagicLinkMailer` | `send` | Mail service |
 
-There is no generic "KV-ish trait" or "database-ish trait". Each
-trait names what callers actually need. Per the project brief:
+More ports are in the module they belong to: `tenancy/ports.rs`,
+`authz/ports.rs`, `billing/ports.rs`, `admin/ports.rs`, `totp/storage.rs`,
+`invitation.rs` and `deletion.rs`.
 
-> storage は広く抽象化しすぎないこと。汎用ストレージフレームワークを
-> 持ち込まないこと。必要な抽象は、read / write / transact / lock /
-> serialize / revoke / consume / rotate に限ること。
+The benefit is that a rule such as "take this code, once" is visible in the
+type. With a general store, someone would sooner or later read a code from
+D1 and allow it to be used twice.
 
-This is a deliberate trade-off: slightly more code at each adapter
-site, in exchange for the D1 vs DO semantic divide being **visible
-in the type system**.
+## Services
 
-## The service layer composes ports
+A service in `core/src/service/` combines ports into a flow. The ports
+arrive as generic types, collected in a struct:
 
-`core/src/service/token.rs` composes ports into multi-step flows the
-product exposes — `exchange_code`, `rotate_refresh`. These functions
-take their dependencies by generic reference to traits, not by `dyn
-Trait`:
-
-```rust
-pub async fn exchange_code<C, AC, RF, G, S>(
-    clients:  &C,
-    codes:    &AC,
-    families: &RF,
-    grants:   &G,
-    signer:   &S,
-    /* ... */
-) -> Result<TokenResponse, CoreError>
-where
-    C:  ClientRepository,
-    AC: AuthChallengeStore,
-    RF: RefreshTokenFamilyStore,
-    G:  GrantRepository,
-    S:  JwtSigner,
-{ /* ... */ }
+```rust,ignore
+pub async fn exchange_code<CR, AS, FS, GR, UR, RL>(
+    deps:   &TokenDeps<'_, CR, AS, FS, GR, UR, RL>,
+    signer: &JwtSigner,
+    cfg:    &TokenConfig<'_>,
+    input:  &ExchangeCodeInput<'_>,
+) -> CoreResult<TokenResponse>
 ```
 
-The call graph is statically resolved and the adapter swap happens at
-compile time.
+The compiler inserts the adapter, so there is no cost while running, and
+tests pass in-memory stores instead.
 
-## `adapter-test` pins the domain spec
+## The in-memory adapters define the behaviour
 
-Before touching Cloudflare, the in-memory adapters pin the spec on
-the host:
+Their tests state what every adapter must do:
 
-- **Auth codes are single-consumption** → `take` returns `None` the
-  second time.
-- **Refresh-token reuse burns the family** → `rotate` with a retired
-  jti returns `ReusedAndRevoked`; subsequent calls on the same family
-  see `AlreadyRevoked`.
-- **Rate-limit window rolls** → hits past `window_secs` start a fresh
-  count.
-- **Email uniqueness is case-insensitive** → `create` with mixed case
-  of an existing email returns `Conflict`.
+- `take` returns a challenge once, then nothing.
+- `rotate` with an old refresh token answers `ReusedAndRevoked`, and from
+  then on the family answers `AlreadyRevoked`.
+- A hit after the rate-limit window starts a new count.
+- Two users in one tenant cannot have the same address, whatever the case
+  of its letters.
 
-These properties are encoded in `cargo test`. A test failing here
-means the domain spec is wrong. A test passing here but failing in
-`wrangler dev` means the Cloudflare adapter is wrong. That
-separation was the whole point.
+These tests **do not run against the Cloudflare adapters**. If you change
+one of those, compare it with its in-memory twin line by line and try it
+with `wrangler dev`.
 
-## `adapter-cloudflare` owns every Cloudflare dependency
+The types of the stored state, such as `Challenge`, `FamilyState` and
+`SessionState`, are in `core::ports::store` and used by both.
 
-Every `use worker::…` lives in this crate. The four Durable Object
-classes (`AuthChallenge`, `RefreshTokenFamily`, `ActiveSession`,
-`RateLimit`) and the adapter implementations of each port live here.
+## Errors
 
-The DO state types — `Challenge`, `FamilyState`, `SessionState` —
-are **not** defined here; they live in `core::ports::store` so the
-in-memory adapter and the production adapter share the exact same
-shape. If the two adapters ever serialize a field differently, a
-single core-level type change catches both at once.
+A port returns `PortResult<T>`. Its error, `PortError`, is one of:
 
-## Encoding a pitfall: the `d1_int` helper
+| Error | Meaning |
+|---|---|
+| `NotFound` | No such record |
+| `Conflict` | It already exists |
+| `PreconditionFailed` | It exists, but is not in a state that allows this |
+| `Unavailable` | The storage failed; trying again may help |
+| `Serialization` | The stored data could not be read or written |
 
-`wasm_bindgen::JsValue::from(i64)` produces a JavaScript **BigInt**.
-D1's `bind()` only accepts `string | number | boolean | ArrayBuffer
-| null` — a BigInt fails at bind time with an opaque error. The
-worker-rs `D1Type::Integer(i)` internally does `JsValue::from_f64(i
-as f64)` to dodge this; our adapter keeps a local helper:
+Services translate these into `CoreError`, and `backend` turns that into a
+response. Ports know nothing about HTTP.
 
-```rust
-#[inline]
-fn d1_int(v: i64) -> JsValue {
-    JsValue::from_f64(v as f64)
-}
-```
+## Writing a D1 adapter
 
-Every `i64.into()` inside `.bind(&[...])` uses `d1_int(...)` instead.
-The module preamble documents this; if you add a new INSERT/UPDATE,
-reach for the helper.
+Two helpers in `adapter-cloudflare/src/ports/repo.rs` avoid common
+mistakes:
 
-A companion `run_err` helper logs the D1 error before collapsing
-into `PortError::Unavailable` — the enum has no payload, so without
-that log the HTTP layer just says "storage error" with no
-breadcrumbs:
-
-```rust
-#[inline]
-fn run_err(context: &'static str, e: worker::Error) -> PortError {
-    worker::console_error!("d1 {}: {}", context, e);
-    PortError::Unavailable
-}
-```
-
-## Error model
-
-Ports return `PortResult<T>` where `PortError` is a small enum:
-
-- `NotFound`
-- `Conflict`
-- `PreconditionFailed(&'static str)`
-- `Unavailable`
-- `Serialization`
-
-The service layer translates these to `CoreError` variants that map
-to OIDC error responses in the HTTP layer. A port never returns an
-HTTP status code — that would leak the transport into the domain.
+- **`d1_int(v)`** for every `i64` in `.bind(&[…])`. A plain `i64.into()`
+  becomes a JavaScript BigInt, which D1 refuses when the query runs.
+- **`run_err("context", e)`** when a query fails. It logs the real error.
+  `PortError::Unavailable` carries no details, so without this the cause is
+  lost.

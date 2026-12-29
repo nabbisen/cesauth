@@ -1,121 +1,85 @@
-# WebAuthn implementation
+# Passkeys (WebAuthn)
 
-cesauth implements WebAuthn registration and assertion from scratch
-in pure Rust. The scope is intentionally narrow.
+cesauth implements a small part of WebAuthn itself, in pure Rust. The usual
+library, `webauthn-rs`, depends on OpenSSL, which does not build for
+Workers. The implementation has host tests, but no FIDO certification.
 
 ## What is supported
 
-- **Algorithms**: EdDSA (COSE alg `-8`) and ES256 (COSE alg `-7`).
-  `pubKeyCredParams` advertised by `/webauthn/register/start`
-  lists only these two. RSA (`-257`) is deliberately unsupported.
-  This covers iCloud Keychain, Google Password Manager, 1Password,
-  and YubiKey — the bulk of the passkey-capable surface.
-- **Attestation formats**: **`none` only.** All of `packed`, `tpm`,
-  `android-key`, `android-safetynet`, `fido-u2f`, and `apple` are
-  rejected.
-- **Transports**: the client advertises them; cesauth stores
-  whatever the browser sent without filtering.
-- **Backup flags**: `backup_eligible` and `backup_state` bits are
-  parsed from authenticator data and persisted for audit, but are
-  not used in authorization decisions.
+| Topic | Behaviour |
+|---|---|
+| Algorithms | Ed25519 (`-8`) and ES256 (`-7`). RSA is refused. |
+| Attestation | `none` only. cesauth does not check which make of authenticator is used. |
+| Credential type | Discoverable ("resident key required"). The user does not type a name to sign in. |
+| User verification | Asked for as `preferred`, and **not enforced**. An authenticator without a PIN or biometric is accepted. |
+| Autofill sign-in (conditional UI) | Not supported |
+| Transports and backup flags | Not recorded. The columns exist but hold fixed values. |
 
-## Why not `webauthn-rs`
+A passkey counts as strong enough on its own: a user who also has an
+authenticator app is not asked for a code after a passkey sign-in.
 
-`webauthn-rs-core`'s 2025 releases chain through `openssl-sys`,
-which does not build for `wasm32-unknown-unknown`. cesauth instead
-implements the subset above in `core::webauthn::cose`, which uses
-pure-Rust crypto (`ed25519-dalek`, `p256`) and has no C
-dependencies.
+A passkey belongs to one hostname, `WEBAUTHN_RP_ID`. If that changes, every
+existing passkey stops working.
 
-This is the same reason `jsonwebtoken` is configured with the
-`rust_crypto` feature rather than `aws_lc_rs` — the wasm32 target
-is the constraint, and the project will not compromise on pure-Rust
-crypto for domain-critical paths.
+## Registering
 
-The trade-off is that cesauth's WebAuthn does not carry FIDO
-Alliance conformance certification. The implementation aims at
-spec compliance for the supported subset and is covered by host
-tests, but the FIDO cert paperwork is out of scope.
+The user must already be signed in. The account always comes from the
+session, never from the request.
 
-## Registration ceremony
+```text
+POST /webauthn/register/start       session + Content-Type: application/json
+  └─ store a random challenge (one use) and return the creation options
 
-```
-POST /webauthn/register/start
-    │
-    ├── mint challenge (32 random bytes, base64url)
-    ├── store Challenge::Registration in AuthChallenge DO
-    │     {challenge, user_id, rp_id, origin, issued_at, expires_at}
-    ├── return JSON with pubKeyCredParams, user, rp, challenge, etc.
-    │
-    (browser calls navigator.credentials.create(), user touches key)
-    │
-POST /webauthn/register/finish
-    │
-    ├── take(handle) → Challenge::Registration
-    ├── parse clientDataJSON:
-    │     verify type=="webauthn.create", challenge matches, origin in rp_origins
-    ├── parse attestationObject:
-    │     require fmt == "none"
-    │     parse authData: flags UP=1, UV=?, AT=1 required
-    │     parse AttestedCredentialData → credentialId, COSE publicKey
-    │     require alg in {-7, -8}
-    ├── persist StoredAuthenticator row in D1
-    └── 302 to /post-auth (complete_auth)
+navigator.credentials.create()      in the browser
+
+POST /webauthn/register/finish      Content-Type: application/json
+  ├─ take the challenge
+  ├─ check type, challenge and origin in clientDataJSON
+  ├─ check attestation format, RP id hash, user-present flag, algorithm
+  └─ store the public key
 ```
 
-## Authentication ceremony
+## Signing in
 
-```
+```text
 POST /webauthn/authenticate/start
-    │
-    ├── mint challenge
-    ├── store Challenge::Authentication
-    ├── return JSON with challenge, allowCredentials from D1
-    │
-    (browser calls navigator.credentials.get())
-    │
-POST /webauthn/authenticate/finish
-    │
-    ├── take(handle) → Challenge::Authentication
-    ├── look up StoredAuthenticator by credential_id
-    ├── parse clientDataJSON (type=="webauthn.get", challenge, origin)
-    ├── parse authenticatorData (flags, sign_count)
-    ├── verify signature(authData || sha256(clientDataJSON)) with stored publicKey
-    ├── enforce sign_count monotonicity:
-    │     new_sign_count must be 0 (counterless authenticator)
-    │     OR strictly greater than stored sign_count
-    │     A non-monotonic value is a spec-defined cloning indicator;
-    │     the SQL UPDATE returns 0 rows and we surface PreconditionFailed.
-    ├── update last_used_at + sign_count in D1
-    └── 302 to /post-auth (complete_auth)
+  └─ store a random challenge; return it with an empty allow list
+
+navigator.credentials.get()         in the browser
+
+POST /webauthn/authenticate/finish  Content-Type: application/json
+  ├─ take the challenge
+  ├─ find the passkey by credential id
+  ├─ check type, challenge, origin, RP id hash and user-present flag
+  ├─ check that the signature counter went up (or is always zero)
+  ├─ verify the signature
+  └─ start the session and redirect
 ```
 
-## Things deliberately out of scope
+A counter that does not go up can mean that the key was copied, so the
+sign-in is refused.
 
-- **Full FIDO attestation verification.** Adding `packed` / `tpm` /
-  `android-key` would require a FIDO MDS implementation (periodic
-  fetch, caching, AAGUID lookup) and a CA trust store. If a future
-  deployment needs AAGUID-gated access control, it becomes a
-  well-defined extension point: `cose::parse_att_obj` grows new
-  fmt branches and a new `AttestationPolicy` port gets added.
+The exact content type is a security control, not a formality. See
+[CSRF](./csrf.md).
 
-- **Resident-key ("discoverable credential") flows.** cesauth
-  currently lists credentials via `allowCredentials`; username-less
-  authentication where the user does not type any identifier first
-  is a planned extension.
+## Errors
 
-- **Conditional UI (autofill-assisted sign-in).** Requires
-  `mediation: "conditional"` on the client side and a resident-key
-  flow on the server side; both out of scope in this milestone.
+A failed ceremony returns `error` and a `kind`, so that a page can explain
+what to do:
 
-## Where the code lives
+| `kind` | Meaning |
+|---|---|
+| `unknown_credential` | This passkey is not registered here |
+| `relying_party_mismatch` | It was made for another hostname |
+| `other` | Anything else, including a bad signature or a stale request |
 
-- `core/src/webauthn/cose.rs` — COSE parser, signature verification
-- `core/src/webauthn/registration.rs` — `start()` / `finish()` for
-  register
-- `core/src/webauthn/authentication.rs` — `start()` / `finish()` for
-  auth
-- `worker/src/routes/webauthn.rs` — HTTP glue; post-auth handoff to
-  `post_auth::complete_auth`
-- `adapter-test/src/webauthn.rs` — in-memory authenticator repo for
-  host tests
+`signature_invalid`, `challenge_mismatch` and `user_cancelled` are also
+defined, but no response carries them today. The exact cause is in the
+audit row, kind `auth_failed`.
+
+## Source
+
+- `crates/core/src/webauthn/`: parsing and verification
+- `crates/backend/src/routes/webauthn/`: the four routes
+- `crates/adapter-test/src/repo/authenticators.rs`: the in-memory store used
+  in tests

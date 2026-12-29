@@ -1,223 +1,200 @@
-# Admin Operations Guide
+# Admin operations
 
-Operations performed by cesauth system administrators.
+Tasks for the people who run cesauth: users, tenants, roles, invitations,
+deletions and tokens. For registering applications, see
+[Integrating an application](../integrating.md). For faults, see the
+[Runbook](../deployment/runbook.md).
 
-## Tenant lifecycle
+## Before you start
 
-### Provision a new tenant
-
-```http
-POST /api/v1/tenants
-Authorization: Bearer <admin-token>
-Content-Type: application/json
-
-{
-  "slug": "acme-corp",
-  "display_name": "Acme Corporation",
-  "owner_user_id": "u-...",
-  "owner_role": "Owner"
-}
+```sh
+export PATH="$PWD/node_modules/.bin:$PATH"
+B=https://auth.example.com
+read -rs ADMIN && export ADMIN          # paste an admin token
+api() { curl -sS -H "Authorization: Bearer $ADMIN" -H 'Content-Type: application/json' "$@"; }
+q()   { wrangler d1 execute cesauth --remote --command "$1"; }
 ```
 
-Returns the new `Tenant` object. A `TenantCreated` audit event is emitted.
+Changing anything needs a token with the role `operations` or higher,
+unless stated otherwise. Every change is recorded in the
+[audit log](./audit-log-hash-chain.md).
 
-### Suspend a tenant
+## Users
 
-```http
-POST /api/v1/tenants/:id/status
-{ "status": "Suspended" }
+**Create one:**
+
+```sh
+api -X POST "$B/admin/users" \
+  -d '{"email":"alice@example.com","display_name":"Alice"}'
 ```
 
-Suspends the tenant. All active sessions for users in this tenant
-remain valid until they expire or are explicitly revoked; new sessions
-cannot be created for suspended tenants.
+The answer contains the `id`. The user is placed in the default tenant. A
+user who signs in by magic link for the first time is created
+automatically, so this is only needed when you want the id beforehand.
 
-### Delete a tenant (soft)
+**Find one:**
 
-```http
-POST /api/v1/tenants/:id/status
-{ "status": "Deleted" }
+```sh
+q "SELECT id, tenant_id, status, account_type FROM users WHERE email = 'alice@example.com';"
 ```
 
-Soft-delete. The tenant row persists for audit trail. A `TenantStatusChanged`
-audit event is emitted.
+There is no screen or API to list, edit or disable users.
 
----
+### End a user's sessions
 
-## Invitation management
-
-### Issue an invitation
-
-```http
-POST /admin/t/:slug/invitations
-Content-Type: application/x-www-form-urlencoded
-
-email=alice@example.com&role=tenant_member&csrf_token=...
+```sh
+q "SELECT session_id, datetime(created_at,'unixepoch') AS started, client_id
+   FROM user_sessions WHERE user_id = 'USER_ID' AND revoked_at IS NULL;"
+api -X DELETE "$B/admin/sessions/SESSION_ID"
 ```
 
-Sends an invitation email to `email`. The invitation link is valid for
-**72 hours** (configurable via `DEFAULT_INVITE_TTL_SECS`).
+The role `security` is enough. `204` means done. Applications keep their
+refresh tokens until those expire.
 
-### Revoke a pending invitation
+## Account deletion
 
-Not yet exposed via the admin console UI. Directly via the service layer:
+Users ask for it themselves on `/me/security`. The account is deleted 30
+days later by the daily task. Until then the user, or a tenant
+administrator, can cancel it at `/admin/t/<slug>/deletion-requests`, where
+it can also be carried out at once.
 
-```rust
-invitation::revoke_invitation(&repo, &invite_id, &admin_user_id, now).await
-```
-
----
-
-## Deletion request management
-
-**RFC 147.** RFC 044/047 shipped this queue non-functional: all three
-routes below audited an outcome and redirected as if it had happened,
-without a repository wired behind any of them, and the daily cron never
-called the function that was supposed to execute them. Cycle 1 (0.85.1)
-stopped the false claims (`501`, no audit event). Cycle 2 (0.86.0) wires
-all three to `cesauth_core::deletion` for real, and wires the cron. This
-completes RFC 047, two years of releases after it shipped.
-
-### Admin queue
-
-```http
-GET /admin/t/:slug/deletion-requests
-```
-
-Shows all pending deletion requests for the tenant, server-rendered with a
-CSRF token that matches the double-submit cookie (the template's token was
-a hardcoded empty string before 0.86.0 — no form on this page could pass
-CSRF).
-
-### Cancel a deletion request
-
-```http
-POST /admin/t/:slug/deletion-requests/:id/cancel
-```
-
-Cancels a pending request via `cesauth_core::deletion::cancel_deletion`. A
-`deletion_cancelled` audit event is emitted with `subject` = the affected
-user (not the cancelling admin); the row's own `cancelled_by` column
-records the acting admin. The `:id` is validated against the caller's
-tenant before anything else — a request belonging to another tenant, or
-that does not exist, is a `404` with no audit event.
-
-### Execute immediately (bypass grace period)
-
-```http
-POST /admin/t/:slug/deletion-requests/:id/execute
-```
-
-Executes a pending request immediately via
-`cesauth_core::deletion::execute_deletion`, bypassing the grace period.
-Physically deletes the user row; `ON DELETE CASCADE` removes every child
-table that references `users(id)` (authenticators, sessions, TOTP state,
-tenancy memberships and role assignments — 28 tables in all). **One
-exception: `invitation_tokens` is not removed.** It carries no foreign key
-to `users(id)` — only a plain-text `email` plus `issued_by`, `accepted_by`
-and `revoked_by` — so a deleted user's invitation history survives the
-row's physical delete. **RFC 148 decided this: scrub, not purge.**
-`execute_deletion` reads the user's email before the delete and replaces
-`email` in every matching `invitation_tokens` row with a per-row tombstone
-(`deleted-<request id>-<row id>@invalid`). **The scrub itself is still
-best-effort — it runs after the user row is already gone, so a scrub failure
-is never surfaced as a failure to delete the user — but its outcome is no
-longer silent (RFC 148 §7).** `execute_deletion` returns
-`ExecuteOutcome { scrub: ScrubOutcome }`, one of `Scrubbed`, `NoEmailOnFile`
-(the user genuinely had no address — not a failure), or `Failed` (the
-pre-delete email read or the scrub write errored — the address may remain and
-this is the only way to know). Both callers — the admin `execute` route and
-the daily sweep — log a `Failed` outcome at error level and record every
-outcome in the `deletion_executed` audit event's detail (`scrub:scrubbed` /
-`scrub:no_email_on_file` / `scrub:failed`), so a failure is now visible both
-to an operator scanning logs and to anyone querying the audit table. The
-columns `issued_by`, `issued_at`,
-`role`, `accepted_at` and `revoked_*` are left exactly as they were — that
-is the administrative record of what an admin did, not the deleted user's
-data to erase. (`accepted_by` is always the literal
-`"pending-registration"` and `revoked_by` is always `NULL` today — RFC 153
-owns why — so neither has ever held anything to scrub.)
-
-A `deletion_executed` audit event is emitted with `subject` = the deleted
-user; the row's `executed_by` column distinguishes an admin-triggered
-execution (the admin's principal id) from the daily sweep (`"sweep"`) —
-no new audit event kind was added for this. The `:id` is validated against
-the caller's tenant the same way `cancel` is.
-
-This is irreversible. Nothing in cesauth makes deletion reversible or
-recoverable, and this chapter does not claim GDPR compliance is achieved
-by this pipeline existing — only that the three routes above now do what
-they say.
-
----
-
-## Session management
-
-### Revoke all sessions for a user
-
-```http
-POST /me/security/sessions/revoke-others
-```
-
-(Self-service; for admin-initiated revocation use the admin console.)
-
-### Force-expire idle sessions
-
-The daily cron trigger calls `sweep.rs::run(env)`, which:
-1. Finds anonymous sessions past their retention window.
-2. Finds unconfirmed TOTP enrollments past their confirmation window.
-
-Independently, the same cron tick also calls `sweep.rs::sweep_pending_deletions(env)`
-(RFC 147 cycle 2), which executes every pending deletion request past its
-`scheduled_at`. It is a separate function on the same schedule, not a third
-step inside `run` — before 0.86.0 it existed and was correct but nothing
-called it, so no self-requested or admin-scheduled deletion had ever
-executed via the cron.
-
----
-
-## Audit log investigation
-
-Audit events are stored in `audit_events` (D1) with a SHA-256 hash chain.
-Each row includes:
-
-| Field | Content |
+| Removed | Kept |
 |---|---|
-| `kind` | Event type string (see `audit.rs::EventKind::as_str()`) |
-| `actor` | User ID or `null` for system events |
-| `subject` | Affected resource ID |
-| `scope` | Tenant slug or `"system"` |
-| `detail` | JSON payload (operation-specific) |
-| `timestamp` | Unix seconds |
-| `prev_hash` | SHA-256 of the previous row |
-| `hash` | SHA-256 of this row + prev_hash |
+| The user, passkeys, authenticator apps, memberships, roles, consents | The deletion request, as proof |
+| The address in old invitations, which is replaced by a placeholder | Audit rows, until retention removes them. They can contain the address. |
 
-To verify chain integrity, compute `sha256(row_canonical_json + prev_hash)`
-for each row in insertion order and compare with the stored `hash`.
+The audit event `deletion_executed` says whether the address in invitations
+was replaced: `scrub:scrubbed`, `scrub:no_email_on_file` or `scrub:failed`.
+If it failed, replace the address in `invitation_tokens` by hand.
 
----
+Deleting an account does **not** end its sessions or refresh tokens. End the
+sessions first, as above.
 
-## Plan management
+To delete an account without a request from the user, end the sessions and
+then run `DELETE FROM users WHERE id = 'USER_ID';`. This leaves no trace in
+the audit log, so record it elsewhere.
 
-### Change a tenant's subscription plan
+## Tenants
 
-```rust
-cesauth_core::billing::change_plan(
-    &subs_repo, &plan_repo, &history_repo,
-    tenant_id, to_plan_id, actor, now,
-).await
+**Create one.** The owner must already exist:
+
+```sh
+api -X POST "$B/api/v1/tenants" \
+  -d '{"slug":"acme","display_name":"Acme Corp","owner_user_id":"USER_ID"}'
 ```
 
-Records a `SubscriptionHistoryEntry` with `event = "plan_changed"`.
-No HTTP route is yet exposed; this is called from operator tooling.
+`owner_home` in the answer tells you whether the owner was also moved from
+the default tenant into this one. Without that, they cannot use the tenant's
+own admin area.
 
----
+**Suspend, restore or delete:**
 
-## Key rotation
+```sh
+api -X POST "$B/api/v1/tenants/TENANT_ID/status" -d '{"status":"suspended"}'
+```
 
-JWT signing keys are managed via the `jwt_signing_keys` D1 table.
-A new key pair is generated with `JwtSigner::new_key()` and inserted
-via `SigningKeyRepository::create()`. The old key is retired
-(`retired_at` set) after all tokens signed with it have expired.
+The values are `pending`, `active`, `suspended` and `deleted`, in lower
+case. `deleted` only marks the tenant; nothing is removed.
 
-See `docs/src/expert/adr/` for design decisions on key lifetimes.
+> **This does not stop the tenant's users from signing in.** To cut off
+> access, also end their sessions and block them in your applications. See
+> [Known limitations](../known-limitations.md#tenants-and-users).
+
+**Organizations, groups and members:**
+
+```sh
+api -X POST "$B/api/v1/tenants/TENANT_ID/organizations" -d '{"slug":"eng","display_name":"Engineering"}'
+api -X POST "$B/api/v1/tenants/TENANT_ID/groups" -d '{"parent_kind":"tenant","slug":"all-staff","display_name":"All staff"}'
+api -X POST "$B/api/v1/tenants/TENANT_ID/memberships" -d '{"user_id":"USER_ID","role":"member"}'
+api "$B/api/v1/tenants/TENANT_ID/memberships"
+```
+
+Adding someone as a member does not move them out of their home tenant. All
+endpoints are in the [Endpoint reference](../appendix/endpoints.md). The
+same tasks can be done in the console at
+[`/admin/tenancy`](./tenancy.md#the-tenancy-console).
+
+## Give a role
+
+```sh
+api -X POST "$B/api/v1/role_assignments" -d '{
+  "user_id": "USER_ID",
+  "role_id": "role-tenant-admin",
+  "scope":   {"scope": "tenant", "tenant_id": "TENANT_ID"}
+}'
+api "$B/api/v1/users/USER_ID/role_assignments"
+api -X DELETE "$B/api/v1/role_assignments/ASSIGNMENT_ID"
+```
+
+[Tenancy](./tenancy.md#roles) lists the roles. An assignment can end by
+itself: add `"expires_at"` in Unix seconds.
+
+## Set up a tenant administrator
+
+1. Create the user and the tenant, as above.
+2. Give them `role-tenant-admin` for the tenant.
+3. With a `super` token, open
+   `/admin/tenancy/users/USER_ID/tokens/new`, choose the role `read_only`,
+   and create a token.
+4. Send them the token over a safe channel. They sign in at `/admin/login`
+   and then open `/admin/t/<slug>`.
+
+> **Give such a token only to people you trust with the whole
+> deployment**, not to customers. Always choose `read_only`: what the
+> person may do in their tenant comes from the assignment in step 2, not
+> from the token's role.
+
+## Invitations
+
+A tenant administrator invites people at `/admin/t/<slug>/invitations`. The
+mail contains a link that is valid for 72 hours. After opening it, the
+person signs in with a magic-link code, and becomes a member of the tenant.
+
+- A new user's home is the inviting tenant. An existing user keeps their
+  home tenant and becomes an additional member.
+- An invitation does not [give a role](#give-a-role).
+- Only one invitation per address can be open at a time. Revoke the old one
+  first, on the same page.
+- If the mail does not arrive, see
+  [Mail does not arrive](../deployment/runbook.md#mail-does-not-arrive).
+
+## Subscriptions
+
+```sh
+api "$B/api/v1/tenants/TENANT_ID/subscription"
+api -X POST "$B/api/v1/tenants/TENANT_ID/subscription/plan"   -d '{"plan_id":"plan-pro"}'
+api -X POST "$B/api/v1/tenants/TENANT_ID/subscription/status" -d '{"status":"past_due"}'
+```
+
+These answer `404` until the tenant has a subscription, and nothing in
+cesauth creates the first one. Do it once with SQL:
+
+```sh
+q "INSERT INTO subscriptions
+     (id, tenant_id, plan_id, lifecycle, status, started_at, status_changed_at, updated_at)
+   VALUES (lower(hex(randomblob(16))), 'TENANT_ID', 'plan-free', 'paid', 'active',
+           unixepoch(), unixepoch(), unixepoch());"
+```
+
+Without a subscription, a tenant has no limits.
+
+## Admin tokens
+
+Create tokens in the console: [Admin tokens](./admin-console.md#admin-tokens).
+Listing and disabling them is done here:
+
+```sh
+q "SELECT id, name, role, user_id, datetime(last_used_at,'unixepoch') AS last_used
+   FROM admin_tokens WHERE disabled_at IS NULL;"
+api -X POST "$B/admin/console/tokens/TOKEN_ID/disable"      # needs a super token
+```
+
+You cannot disable the token you are using. A disabled token cannot be
+enabled again; create a new one.
+
+If a token may have leaked, follow
+[An admin token leaked](../deployment/runbook.md#an-admin-token-leaked).
+
+## Signing keys
+
+See [Secrets](../deployment/secrets.md#jwt-signing-key).

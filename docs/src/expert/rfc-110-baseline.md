@@ -1,5 +1,8 @@
 # RFC 110 baseline — Safety controls dashboard alignment audit (v0.72.0)
 
+> **Historical record.** Written for 0.72.0. The console has changed since;
+> see [Admin console](./admin-console.md).
+
 This document captures the verification step RFC 110 required before any
 gap-fill work. The audit was performed against the v0.71.0 codebase.
 

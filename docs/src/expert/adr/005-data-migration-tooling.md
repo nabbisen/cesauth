@@ -20,6 +20,10 @@ time; the importer must be told the public key out-of-band.
   compromised dump would forge tokens).
 - ZIP-of-CSV format (no signed manifest, no schema versioning).
 
+> **Since then (2026-12-29).** The tool calls `wrangler`, not the D1 HTTP
+> API, and the audit log is in D1, not R2. Resuming an import was not built.
+> See [Data migration](../../deployment/data-migration.md).
+
 ## Context
 
 cesauth deployments occasionally need to move between Cloudflare

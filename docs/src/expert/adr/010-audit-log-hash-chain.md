@@ -10,6 +10,10 @@ covering payload edits, chain_hash edits, intermediate row
 deletion, wholesale rewrite via checkpoint cross-check, and
 tampered genesis row).
 
+> **Since then (2026-12-29).** Retention, the standing alarm and its
+> acknowledgement were added later. `crates/worker` is now `crates/backend`.
+> See [Audit log](../audit-log-hash-chain.md).
+
 **Context**: cesauth writes audit events to record authentication
 attempts, admin actions, token lifecycle events, and tenancy
 mutations (see `crates/worker/src/audit.rs` for the `EventKind`

@@ -28,13 +28,23 @@ don't change observable behavior.
 | 005 | Data migration tooling for server-to-server moves   | Accepted |
 | 006 | (withdrawn — see CHANGELOG)                         | Withdrawn |
 | 007 | HTTP security response headers                      | Accepted |
-| 008 | OIDC `id_token` issuance                            | Draft    |
+| 008 | OIDC `id_token` issuance                            | Accepted |
 | 009 | TOTP (RFC 6238) as a second factor                  | Accepted |
 | 010 | Audit log hash chain                                | Accepted |
 | 011 | Refresh token reuse hardening                       | Accepted |
 | 012 | Session hardening + user-facing session list        | Accepted |
 | 013 | Internationalization infrastructure                 | Accepted |
 | 014 | RFC 7662 OAuth 2.0 Token Introspection              | Accepted |
+| 015 | Magic Link mail delivery port                       | Accepted |
+| 016 | Operational baseline                                | Accepted |
+| 017 | Audit append performance                            | Accepted |
+| 018 | Request correlation ID                              | Accepted |
+| 019 | Formal verification position                        | Accepted |
+| 020 | Security assurance posture                          | Accepted |
+
+An ADR records a decision and the reasons at that time, and is not rewritten.
+Where the code has moved on, a note headed "Since then" says so. For how
+cesauth works today, read the other chapters.
 
 ADRs 001-003 were authored together in v0.11.0 to settle the design
 questions deferred from v0.10.0. Their decisions ship as the

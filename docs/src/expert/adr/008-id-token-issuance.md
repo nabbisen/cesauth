@@ -1,7 +1,7 @@
 # ADR-008: OIDC `id_token` issuance
 
-**Status**: Draft (v0.25.0). Will graduate to `Accepted` in
-v0.26.0 when the implementation lands.
+**Status**: Accepted. Drafted in 0.25.0; ID tokens are issued since RFC 001.
+For the behaviour today, see [Token issuance](../oidc-tokens.md).
 
 **Context**: as discovered during the v0.25.0 email verification
 audit (see `docs/src/expert/email-verification-audit.md`),

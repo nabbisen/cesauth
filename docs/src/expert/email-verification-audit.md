@@ -1,5 +1,9 @@
 # Email verification audit (v0.25.0)
 
+> **Historical record.** Written for 0.25.0. Some statements no longer hold;
+> for example, cesauth now issues ID tokens with an `email_verified` claim.
+> For today, see [Token issuance](./oidc-tokens.md).
+
 What `email_verified=true` means in cesauth, where it gets set,
 where it doesn't, and what consumers can rely on. This audit was
 delivered as part of the security track Phase 2 (v0.25.0).

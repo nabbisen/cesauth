@@ -1,90 +1,51 @@
 # Prerequisites
 
-This chapter covers the tools you need before cesauth will build or run.
-If you already work with Rust and Cloudflare Workers, skim the version
-table and skip to the next chapter.
+You can run cesauth completely on your own computer. A Cloudflare account is
+only needed for [deploying](../deployment/production.md).
 
 ## Tools
 
-| Tool                     | Why                                      | Tested with |
-|--------------------------|------------------------------------------|-------------|
-| Rust 1.85+               | Required by the `worker-rs` dep graph    | 1.85, 1.86  |
-| `wasm32-unknown-unknown` | WASM build target                        | —           |
-| `wrangler` (pinned)      | Runs the Worker and manages CF resources | 4.131.2, from the root `package.json` |
-| Node.js with `npm`       | Installs the pinned `wrangler`           | 22          |
-| `worker-build`           | Rust → JS+WASM glue                      | auto-installed by the build command |
-| `curl`                   | Exercise endpoints                       | any         |
-| `jq`                     | Pretty-print JSON                        | any         |
-| `openssl`                | Generate Ed25519 signing keys            | 3.x         |
+| Tool | Version | For |
+|---|---|---|
+| Rust, installed with [`rustup`](https://rustup.rs/) | Chosen by `rust-toolchain.toml` | Everything |
+| Trunk | 0.21.14 | Building the browser app |
+| Node.js with `npm` | 22 or newer | Installing wrangler |
+| wrangler | Chosen by `package.json` | Running the Worker |
+| `make`, `curl`, `jq` | Any | Building, and the examples |
+| `openssl` | 3 or newer | Generating keys. The one that comes with macOS does not support Ed25519; install `openssl@3`. |
 
-## Install Rust
+The examples are written for `bash` or `zsh`.
 
-```sh
-rustup install stable
-rustup target add wasm32-unknown-unknown --toolchain stable
-```
-
-## Install Wrangler
-
-cesauth pins wrangler in the repository root's `package.json`. Once you have
-cloned the repository (next section), install it from the repository root:
+## Get the code
 
 ```sh
+git clone https://github.com/nabbisen/cesauth.git
+cd cesauth
 npm ci
-node_modules/.bin/wrangler --version
+cargo install trunk --version 0.21.14 --locked
 ```
 
-Do not install wrangler globally, and do not call it through `npx`. Either
-one bypasses the pin: a global runs whatever version is installed, and `npx`
-without the root install silently runs its cache's copy or the latest release.
-The local binary does not run at all without `npm ci`, which is the point
-(RFC 138).
+`rustup` downloads the right Rust version, with its WebAssembly target, when
+you first use `cargo` here.
 
-Later chapters write commands as `wrangler …`. They mean the pinned binary. To
-type them as written, put it on your shell's `PATH` from the repository root:
+All commands in this book start in this directory. They call `wrangler`
+directly, so run this once in **each new terminal**:
 
 ```sh
 export PATH="$PWD/node_modules/.bin:$PATH"
+wrangler --version        # must show the version from package.json
 ```
 
-## Verify the host build
+Do not install wrangler globally and do not use `npx wrangler`. Either can
+run another version without telling you.
 
-Clone the repository and run the host-only test suite. This does not
-touch Cloudflare at all — it exercises the pure-Rust `core`,
-`adapter-test`, `frontend`, and `migrate`/`migrate-test` crates that
-make up cesauth's domain layer. A bare `cargo test` tries every
-workspace member, including `adapter-cloudflare` and `backend`, which
-are wasm32-only and fail to compile on the host — scope the command to
-the host-buildable crates:
+## Check that it builds
 
 ```sh
-git clone https://github.com/cesauth/cesauth.git   # or extract the tarball
-cd cesauth
-cargo test -p cesauth-core -p cesauth-adapter-test -p cesauth-frontend
-cargo test -p cesauth-migrate-test --test migration_chain
+cargo test -p cesauth-core -p cesauth-adapter-test
 ```
 
-You should see the full host test suite pass. If it does not, fix the
-domain layer before reaching for Cloudflare-specific setup — none of
-it will work otherwise.
+This needs neither wrangler nor Cloudflare. If you only want to work on the
+rules in `core`, you are ready.
 
-## Host-only iteration (no Cloudflare)
-
-If you only want to hack on `core`, `adapter-test`, `frontend`, or
-`migrate`/`migrate-test`, the setup ends here. Those crates target the
-host toolchain and have no Workers runtime dependency:
-
-```sh
-cargo test -p cesauth-core
-cargo test -p cesauth-adapter-test
-cargo test -p cesauth-frontend
-cargo test -p cesauth-migrate-test --test migration_chain
-```
-
-The adapter-test crate's in-memory port implementations exercise the
-same contracts the Cloudflare adapter must satisfy — that parity is
-what lets you develop offline with confidence. The
-[Ports & adapters](../expert/ports-adapters.md) chapter explains why.
-
-Continue to the [next chapter](./first-local-run.md) when you want to
-boot the Worker against Miniflare's local Cloudflare simulator.
+Next: [First local run](./first-local-run.md).

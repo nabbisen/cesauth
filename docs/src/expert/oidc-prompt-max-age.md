@@ -1,76 +1,41 @@
-# `prompt` & `max_age` handling
+# `prompt` and `max_age`
 
-OIDC Core §3.1.2.1 defines four values for `prompt`:
+These two parameters of `/authorize` control whether an existing session is
+good enough.
 
-| Value             | cesauth support    | Outcome when used              |
-|-------------------|--------------------|--------------------------------|
-| `none`            | ✅ supported       | Short-circuit if session valid, else `login_required` |
-| `login`           | ✅ supported       | Force re-authentication         |
-| `consent`         | ❌ rejected        | `invalid_request` error        |
-| `select_account`  | ❌ rejected        | `invalid_request` error        |
+## `prompt`
 
-The two rejected values are rejected at validation time rather than
-silently ignored. A client that relies on them cannot fail open.
+| Value | Result |
+|---|---|
+| not sent | Use the session if there is one; otherwise ask the user to sign in |
+| `none` | Never show anything. Without a usable session, redirect back with `error=login_required`. |
+| `login` | Always ask the user to sign in, even with a session |
+| `consent`, `select_account` | `400 invalid_request`. cesauth has no such screens, and refuses instead of ignoring the request. |
+| `none login` | `400 invalid_request` |
 
-## `prompt=none`
+`prompt=login` does not end the existing session. It only ignores it for
+this request.
 
-The client asserts it has a logged-in user and wants to skip the
-login page. Three cases:
-
-- **Session valid (ActiveSessionStore says `Active`, passes
-  max_age):** mint an auth code and 302 to the client's
-  `redirect_uri`. No UI.
-- **Session invalid:** 302 to `redirect_uri?error=login_required`.
-  Never show the login page when `prompt=none` is set.
-- **Session partially valid (e.g., account disabled):** map to the
-  appropriate OIDC error (`login_required`, `interaction_required`,
-  `account_selection_required`). Never swallow.
-
-This is the SSO path for return visits. If the user has a valid
-session they see an instant redirect; if not, the client knows to
-start a non-silent flow.
-
-## `prompt=login`
-
-The client asserts that fresh authentication is required, regardless
-of any existing session. cesauth skips the session short-circuit and
-always renders the login page. After successful auth,
-`post_auth::complete_auth` runs as usual. The existing session is
-NOT invalidated — `prompt=login` is about the current flow, not
-about ending the session globally.
+`prompt=none` can only ever return `login_required`. cesauth does not use
+`interaction_required` or `account_selection_required`.
 
 ## `max_age`
 
-`max_age` is an integer in seconds. If provided, cesauth treats any
-session older than `now - max_age` as inadequate for the current AR
-— even though the session is still valid for other purposes.
+The number of seconds since the user signed in. A session older than this
+is treated as if it did not exist:
 
-The check happens at the same point as the session short-circuit:
-
-```rust
-fn session_satisfies_max_age(session: &ActiveSession,
-                             max_age: Option<i64>,
-                             now: i64) -> bool {
-    match max_age {
-        None    => true,
-        Some(m) => session.authenticated_at + m >= now,
-    }
-}
+```text
+usable if  now − session.created_at ≤ max_age
 ```
 
-A failed `max_age` check goes down the same path as a missing
-session: if `prompt=none` is also set, return `login_required`;
-otherwise render the login page.
+Using a session does not make it younger; only signing in again does.
+`max_age=0` means "sign in now". A negative value is refused, and a value
+that is not a number is ignored.
 
-The `authenticated_at` field is written by `post_auth::complete_auth`
-on each successful auth (not by `touch`, which only extends
-inactivity timeouts). So `max_age` measures time since the user
-actually proved identity — re-proving via the login page resets it.
+## `auth_time`
 
-## `auth_time` claim
-
-When a client sends `max_age` or requests the `auth_time` claim via
-`claims` parameter (not yet supported), the resulting ID token MUST
-include `auth_time`. cesauth always includes it regardless, taken
-from `session.authenticated_at`, because it is a small integer and
-clients that don't need it ignore it.
+Every ID token has an `auth_time`. After a real sign-in it is correct. After
+a silent one it is the current time, not the time the session was created,
+so **it cannot prove that the user signed in recently**. Send `max_age` or
+`prompt=login` instead. See
+[Known limitations](../known-limitations.md#tokens-and-sessions).

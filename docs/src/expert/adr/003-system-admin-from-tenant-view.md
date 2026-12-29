@@ -7,6 +7,11 @@ tenant-admin; the two surfaces never interleave.
 **Rejected**: In-page "switch to operator mode" affordance with
 re-authentication.
 
+> **Since then (2026-12-29).** The refusal of user-bound tokens on operator
+> routes, called an implementation detail here, has not been built. See
+> [Known limitations](../../known-limitations.md#tenants-and-users). The
+> audit marker in use is `via=tenant-admin`.
+
 ## Context
 
 The v0.13.0+ tenant-scoped admin surface needs to handle the

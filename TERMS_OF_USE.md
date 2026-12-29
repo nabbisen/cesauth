@@ -24,9 +24,8 @@ relies on Workers-native primitives:
   serialized-rotation guarantees that underpin authentication
   security.
 - **D1** — for the relational state (users, clients,
-  authenticators, grants).
+  authenticators, grants) and the append-only audit log.
 - **KV** — as a cache.
-- **R2** — for append-only audit logs.
 - **Turnstile** — for risk escalation.
 
 There is no self-hosted, Docker, or alternative-cloud build target.
@@ -75,8 +74,8 @@ activity that would violate Cloudflare's terms, including:
 
 cesauth's Magic Link flow can in principle send email to
 user-supplied addresses. It is your responsibility to ensure that
-flow is gated against abuse (rate limits are built in; configure
-them appropriately) and that email delivery respects the recipient's
+flow is gated against abuse (basic rate limits are built in, but
+add your own at Cloudflare for a public deployment) and that email delivery respects the recipient's
 expectations and applicable anti-spam law.
 
 ## 3. Resource limits and cost responsibility
@@ -89,15 +88,14 @@ or committed-use quota behind it.
 - **You are responsible for any costs** incurred on your Cloudflare
   account from running cesauth. The software does not meter its own
   usage against your billing plan.
-- **Rate limits are your defense line.** cesauth ships with
-  rate-limit buckets on the abuse-prone endpoints (Magic Link
-  request/verify, WebAuthn authenticate, admin user create). The
-  defaults in `wrangler.toml` are a starting point, not a guarantee.
-  Tune them for your expected traffic.
-- **Free-tier limits are Cloudflare's, not ours.** If your deployment
-  exceeds the free-tier allowance for D1 rows, KV reads, R2 storage,
-  DO requests, or Workers invocations, the overage shows up on your
-  bill — or the Worker fails — depending on your plan.
+- **Rate limits are your defense line.** cesauth limits some
+  endpoints, such as Magic Link and token refresh, but not all:
+  signing in with a passkey and creating users have no limit. Add
+  Cloudflare rate-limiting rules where you need them. See
+  [Rate limits](docs/src/expert/turnstile.md).
+- **The paid Workers plan is needed.** The daily jobs exceed the
+  limits of the free plan. Usage above what your plan includes shows
+  up on your bill.
 - **Scalability is not guaranteed.** cesauth is not performance-tested
   against large-scale workloads. If you are planning a deployment of
   significant size, load-test it yourself and budget for tuning.
@@ -145,9 +143,8 @@ cesauth is an open-source project, and contributions that improve
 it — for anyone running it on Cloudflare — are welcome. If you fix
 a bug, add a feature, or harden a rough edge during your
 deployment, please consider upstreaming the change so the broader
-ecosystem benefits. A formal contribution guide is planned; in the
-meantime, opening an issue to discuss the approach before writing
-code is appreciated.
+ecosystem benefits. [Contributing](.github/CONTRIBUTING.md) explains
+how.
 
 ## 7. Updates to these terms
 
@@ -159,4 +156,4 @@ recommend re-reading this document after any cesauth upgrade.
 
 ---
 
-*Last updated: 2026-04-24*
+*Last updated: 2026-12-29*

@@ -6,6 +6,10 @@ column. Continue using `Authorization: Bearer <token>` as the
 wire format.
 **Rejected**: Session cookies; short-lived JWTs.
 
+> **Since then (2026-12-29).** Admin sign-in with a cookie was added later
+> (`/admin/login`), so the sentence that there is no new CSRF surface no
+> longer holds. See [CSRF protection](../csrf.md).
+
 ## Context
 
 The v0.13.0+ tenant-scoped admin surface needs to know not only

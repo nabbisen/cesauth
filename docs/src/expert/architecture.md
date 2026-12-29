@@ -1,113 +1,93 @@
 # Architecture overview
 
-This chapter captures *why* cesauth is structured the way it is. If
-you want a tour of what each crate does, jump to [Crate
-layout](./crate-layout.md). For storage-specific rationale, see
-[Storage responsibilities](./storage.md).
-
-## Layering
-
-```
-                    ┌──────────────────────────────┐
-  HTTP requests →   │        crates/backend        │   cdylib (WASM)
-                    │  routes + bindings + glue    │
-                    └──────────────┬───────────────┘
-                                   │
-                ┌──────────────────┴──────────────────┐
-                │                                     │
-         ┌──────▼───────┐                   ┌─────────▼──────────┐
-         │ cesauth-core │                   │  cesauth-adapter-  │
-         │              │                   │      cloudflare    │
-         │  • domain    │  implements ports │  (Durable Objects, │
-         │  • services  │ ◄─────────────────│    D1, KV, R2)     │
-         │  • ports     │                   │                    │
-         └──────▲───────┘                   └────────────────────┘
-                │
-                │ implements ports
-                │
-         ┌──────┴──────────────┐
-         │ cesauth-adapter-test│   in-memory, host-side tests
-         └─────────────────────┘
+```text
+ browser, applications
+          │
+ ┌────────▼─────────┐        ┌───────────────────┐
+ │     backend      │ serves │     frontend      │
+ │ routes, cron, DO │ ─────► │ Leptos app (WASM) │
+ │ exports (WASM)   │        │ + HTML templates  │
+ └───┬──────────┬───┘        └─────────┬─────────┘
+     │          │                      │
+     │   ┌──────▼─────────────┐        │
+     │   │ adapter-cloudflare │        │
+     │   │ D1, KV, DO, mail   │        │
+     │   └──────┬─────────────┘        │
+     │          │ implements ports     │
+ ┌───▼──────────▼──────────────────────▼──┐
+ │                 core                   │
+ │     rules, services, port traits       │
+ └───────────────────▲────────────────────┘
+                     │ implements ports
+              ┌──────┴───────┐
+              │ adapter-test │  in memory, for tests
+              └──────────────┘
 ```
 
-## The constraint that drove the split
+[Crate layout](./crate-layout.md) describes each part.
 
-The project brief had one unusual constraint: *Cloudflare-native, but
-`core` must be Cloudflare-independent*. That rules out the obvious
-approach of shoving service logic directly into `worker` route
-handlers. Instead `core` defines domain operations as trait-based
-ports, and adapters — one Cloudflare, one in-memory — implement them.
-The service layer composes ports to express multi-step flows.
+## Why it is split like this
 
-A full-width expansion of this reasoning lives in [Ports &
-adapters](./ports-adapters.md). The short version: the D1
-(eventual-consistency-friendly CRUD) vs DO (per-key serialized state
-machines) semantic divide must be **visible** in the type system. A
-single `KeyValueStore` trait would smuggle the weaker guarantee across
-the boundary.
+cesauth runs on Cloudflare, but `core` must not depend on Cloudflare. It
+holds the rules of OIDC, WebAuthn, sessions and so on, and describes what it
+needs from storage as traits, called *ports*. This has two benefits:
 
-## `worker` is thin by design
+- The rules can be tested in seconds on an ordinary computer.
+- The type system shows which kind of storage is used. A database that may
+  return slightly old data and an object that handles one request at a time
+  are different ports, so they cannot be confused.
 
-No business logic lives in a route handler. A route does four things:
+See [Ports and adapters](./ports-adapters.md).
 
-1. Parse the request (query string, form body, headers).
-2. Build adapters by borrowing `&Env`.
-3. Call a `core::service::*` function.
-4. Map `Result<_, CoreError>` to HTTP via `error::oauth_error_response`.
+## A request
 
-If a route handler is tempted to write a non-trivial `if`, that
-condition belongs in `core`. The rule keeps the HTTP layer boring
-and the domain layer testable on a plain host toolchain.
+A handler in `backend`:
 
-## Build targets
+1. reads and checks the request;
+2. creates the adapters from the Worker's environment;
+3. calls a function in `core`;
+4. turns the result into a response and writes the audit event.
 
-- **Host target (default members).** `core`, `adapter-test`, `ui`
-  build and test on a plain host Rust toolchain. This is the
-  iteration loop:
+A decision that is about identity, tokens or permissions belongs in `core`.
+Some older handlers still contain such decisions; move them when you change
+those handlers.
 
-  ```sh
-  cargo check
-  cargo test
-  ```
+## Two kinds of page
 
-  These three crates deliberately avoid any `use worker::*` so that
-  iteration does not require a WASM toolchain.
+| Kind | Used for |
+|---|---|
+| HTML made by the server | Steps needed to sign in, so that they work without JavaScript |
+| Leptos app in the browser | The security page and the consoles |
 
-- **Cloudflare target.** `adapter-cloudflare` and `worker` target
-  `wasm32-unknown-unknown`. The full workspace shares `edition =
-  "2024"` and `rust-version = "1.85"`.
+`/login` is still of the second kind. The rule and its exceptions are in the
+[View rendering policy](./view-rendering-policy.md).
 
-- **`worker-build` and virtual manifests.** The workspace root is a
-  virtual manifest (`[workspace]` only, no `[package]`).
-  `worker-build` rejects virtual manifests with `missing field
-  'package'`, so `wrangler.toml`'s build command points it at the
-  cdylib crate explicitly:
+The browser app is built by Trunk into `crates/frontend/dist` and served as
+static assets. The Worker sends a small HTML shell that loads it, and the
+app fetches its data from `.json` routes. That is why
+`make build-frontend` must run before `wrangler deploy`.
 
-  ```toml
-  main = "crates/backend/build/worker/shim.mjs"
+## Building
 
-  [build]
-  command = "cargo install -q worker-build && worker-build --release crates/backend"
-  ```
+| Target | Crates | Command |
+|---|---|---|
+| Your computer | All, for tests | `cargo test --workspace` |
+| `wasm32-unknown-unknown` | `backend` and what it uses | `worker-build --release crates/backend`, run by wrangler |
+| `wasm32-unknown-unknown` | `frontend` | `make build-frontend` |
 
-  Output lands at `crates/backend/build/worker/`. `build/` is in
-  `.gitignore` unanchored, so the nested path is covered.
+The Rust version is fixed in `rust-toolchain.toml`, and the version of
+`worker-build` in `wrangler.toml`. The repository root is a workspace
+without a package of its own, so `worker-build` is always given
+`crates/backend`.
 
-## Testing strategy
+## Testing
 
-**Host (fast, deterministic):**
-- `core` unit tests: pure functions (PKCE vector, OTP round-trip,
-  scope restriction, HTML escape).
-- `adapter-test` integration tests: port contracts against the
-  in-memory impls — single-consumption, reuse-burns-family, window
-  rolls, case-insensitive email uniqueness.
+- **Unit tests in `core`** check single rules.
+- **Tests with `adapter-test`** check whole flows, for example that a code
+  can be used only once or that reusing a refresh token ends its family.
+- **Fuzzing and property tests** cover parsers and `redirect_uri` matching.
 
-**Cloudflare (slow, for wiring verification):**
-- `wrangler dev` smoke tests against real DO + D1 bindings, asserting
-  adapter impls match the in-memory contract under Cloudflare's
-  actual consistency model.
-
-Every domain-level property is encoded as a host test. The wrangler
-tests only validate the bridge. That separation is what makes a
-five-minute host iteration loop possible even though the production
-surface runs on WASM.
+There are **no automated tests against the Cloudflare adapters**. A
+difference between them and the in-memory ones is only found by running
+`wrangler dev`. When you change an adapter, try the flow by hand; see
+[First OIDC flow](../beginner/first-oidc-flow.md).

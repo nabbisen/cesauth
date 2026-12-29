@@ -116,7 +116,11 @@ bucket_name = "cesauth-assets"
 #                              Generated with:
 #                                openssl rand -base64 48 \
 #                                  | wrangler secret put SESSION_COOKIE_KEY
-# MAGIC_LINK_MAIL_API_KEY    : transactional mail provider key
+# ADMIN_API_KEY              : first administrator credential
+# TOTP_ENCRYPTION_KEY        : needed for authenticator apps
+# MAILER_PROVIDER_URL, MAILER_PROVIDER_AUTH_HEADER,
+# MAILER_PROVIDER_FROM_ADDRESS : mail over HTTPS
+# The full list is in docs/src/deployment/secrets.md.
 # TURNSTILE_SECRET           : Cloudflare Turnstile server key (set when
 #                              TURNSTILE_SITEKEY below is also configured)
 #

@@ -1,3 +1,6 @@
-# cesauth adapter-test
+# cesauth-adapter-test
 
-In-memory port implementations for host-side tests of cesauth domain logic.
+Implements the ports of `cesauth-core` in memory, for tests on the host.
+
+Part of [cesauth](../../README.md). See
+[Crate layout](../../docs/src/expert/crate-layout.md).

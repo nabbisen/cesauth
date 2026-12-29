@@ -1,5 +1,9 @@
 # CSRF audit (v0.24.0)
 
+> **Historical record.** Written for 0.24.0. It describes the routes that
+> existed then. For today, see [CSRF protection](./csrf.md) and the CSRF
+> column of [Route contracts](./route-contracts.md).
+
 Survey of every HTTP route in `cesauth-backend` that accepts state-
 changing requests, with a determination of which CSRF defense
 applies and verification that the implementation matches the

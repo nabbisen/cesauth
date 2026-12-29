@@ -1,89 +1,41 @@
 # Crate layout
 
-cesauth is a five-crate Cargo workspace. Each crate has a single
-responsibility and a clear build target.
+cesauth is one Cargo workspace with seven crates in `crates/`:
 
-```
-cesauth/
-├── crates/
-│   ├── core/              # pure-Rust domain: OIDC, WebAuthn, JWT,
-│   │                      # Magic Link, ports (trait definitions)
-│   ├── adapter-test/      # in-memory port impls, for host tests
-│   ├── adapter-cloudflare/# DO classes + Cloudflare port impls
-│   │                      # (D1, DO-RPC, KV, R2)
-│   ├── frontend/          # accessible HTML templates
-│   └── backend/           # cdylib entrypoint: #[event(fetch)],
-│                          # router, secrets, audit plumbing
-├── migrations/            # D1 schema
-├── wrangler.toml
-└── Cargo.toml             # virtual workspace manifest
-```
+| Crate | Contains | Runs on |
+|---|---|---|
+| `core` | Rules for OIDC, WebAuthn, TOTP, magic links, sessions, tenancy and audit; port traits; texts in both languages | Everywhere |
+| `adapter-cloudflare` | Durable Object classes; ports implemented with D1, KV, Durable Objects and mail | Worker |
+| `adapter-test` | Ports implemented in memory | Tests |
+| `backend` | The Worker: routes, configuration, cookies, audit writing, daily tasks | Worker |
+| `frontend` | The browser app (Leptos) and the HTML templates the Worker uses | Browser and Worker |
+| `migrate` | `cesauth-migrate`, a command-line tool to [export and check data](../deployment/data-migration.md) | Your computer |
+| `migrate-test` | Tests for `migrate` | Tests |
 
-| Crate                        | Responsibility                                                    | Build target        |
-|------------------------------|-------------------------------------------------------------------|---------------------|
-| `cesauth-core`               | OIDC / WebAuthn / JWT / Magic Link domain rules + port traits     | pure Rust, host     |
-| `cesauth-adapter-cloudflare` | DO classes + Cloudflare-specific port impls (D1, DO-RPC, KV, R2)  | `wasm32-unknown`    |
-| `cesauth-adapter-test`       | In-memory port impls for host-side integration tests              | pure Rust, host     |
-| `cesauth-frontend`           | Accessible HTML templates                                         | pure Rust, host     |
-| `cesauth-backend`            | `#[event(fetch)]` entrypoint, router, secrets, audit plumbing     | `cdylib` (WASM)     |
+Other directories:
 
-## Why five crates and not three
+| Path | Contains |
+|---|---|
+| `migrations/` | D1 schema |
+| `docs/` | This book |
+| `rfcs/` | Design documents: `proposed`, `accepted`, `done` and so on |
+| `scripts/` | Checks that also run in CI |
+| `fuzz/`, `verification/` | Fuzz targets; the formal-verification pilot |
+| `wrangler.toml` | Worker configuration |
 
-The rough split could have been: pure domain, Cloudflare adapter,
-Workers entrypoint. Two things justified the extra boundaries:
+## Rules
 
-- **`adapter-test` is a first-class crate, not a test module.** It
-  isolates the in-memory implementations so the contract tests that
-  pin the domain spec can be linked from any context — host unit
-  tests, future integration tests, documentation examples. Keeping
-  them as a crate stops `adapter-cloudflare` from accidentally
-  depending on them, which would pull host-only deps into the WASM
-  build.
+- **`core` has no dependency on Cloudflare**, on an async runtime, or on the
+  other crates. This must find nothing:
+  `grep -rn 'use worker' crates/core/src`.
+- **`adapter-test` is a crate of its own**, so that no test code can end up
+  in the Worker.
+- **`frontend` depends only on `core`**, so pages can be changed without
+  touching the server.
 
-- **`frontend` is a first-class crate because templates have design
-  constraints.** Accessibility (`aria-live`, semantic headings,
-  keyboard focus order), CSP, and CSRF-token rendering are in scope;
-  JavaScript interactivity is not. Isolating them means a future
-  designer can iterate without touching `backend`.
+## Modules
 
-## Module layout: no `mod.rs`
-
-cesauth uses the Rust 2018+ adjacent-file form consistently. A module
-`foo` with submodules lives as:
-
-```
-src/
-├── foo.rs         ← declares `pub mod bar;` etc.
-└── foo/
-    ├── bar.rs
-    └── baz.rs
-```
-
-**Not:**
-
-```
-src/
-└── foo/
-    ├── mod.rs     ← don't do this
-    ├── bar.rs
-    └── baz.rs
-```
-
-Rationale: when opening a module entrypoint, editors and search
-tools show `foo.rs` near its siblings rather than burying it as one
-of many `mod.rs`. The two forms are otherwise equivalent.
-
-## `core` has no Cloudflare dependency
-
-```
-[dependencies]
-# core/Cargo.toml — no worker, no wasm-bindgen, no cloudflare-*
-serde, serde_json, async-trait, thiserror, base64, ed25519-dalek,
-p256, hmac, sha2, jsonwebtoken, url, time, uuid, ...
-```
-
-That is not a happy accident. Any `use worker::*` in core would break
-host iteration; any `tokio::*` would break the WASM build. The grep
-test `rg --files-with-matches 'use worker' crates/core/` should
-always come back empty. If it does not, a port boundary has been
-skipped.
+A module with submodules is written as `foo.rs` next to a directory `foo/`,
+not as `foo/mod.rs`. Some older modules still use `mod.rs`; do not add new
+ones. Tests are in a separate file, `foo/tests.rs`; see
+[Contributing](./contributing.md#test-file-organization).

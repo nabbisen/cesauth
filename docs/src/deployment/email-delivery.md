@@ -1,184 +1,104 @@
 # Email delivery (Magic Link)
 
-Magic Link is cesauth's fallback authentication method when a user has no
-registered Passkey. Delivering the one-time code requires an email provider.
-This chapter describes how to configure delivery, what adapters are available,
-and how to monitor the delivery pipeline.
+cesauth sends two kinds of mail: sign-in codes, and links that accept an
+invitation. It does not run a mail server. You give it a route, and it
+makes one HTTP call per message.
 
----
+## Which route is used
 
-## Adapter selection
+The first match wins:
 
-cesauth picks a mail adapter from the runtime environment in this priority order:
+| Condition | What happens |
+|---|---|
+| `WRANGLER_LOCAL = "1"` | Nothing is sent. The code is printed in the `wrangler dev` terminal. |
+| A `MAGIC_LINK_MAILER` service binding exists | Your own mail Worker is called. |
+| `MAILER_PROVIDER_URL`, `MAILER_PROVIDER_AUTH_HEADER` **and** `MAILER_PROVIDER_FROM_ADDRESS` are all set | The provider's HTTPS API is called. |
+| Otherwise | Nothing is sent. Each attempt is recorded as `magic_link_delivery_failed`. |
 
-| Priority | Condition | Adapter |
-|---|---|---|
-| 1 | `WRANGLER_LOCAL=1` | `DevConsoleMailer` — logs handle to console |
-| 2 | `MAGIC_LINK_MAILER` service binding present | `ServiceBindingMailer` |
-| 3 | `MAILER_PROVIDER_URL` is set | `HttpsProviderMailer` |
-| 4 | Nothing configured | `UnconfiguredMailer` — audits misconfig on first use |
+If one of the three provider settings is missing, the last row applies.
+The user always sees "check your inbox", so a misconfiguration is visible
+only in the audit log.
 
-You can confirm which adapter is active by issuing a test Magic Link request
-in staging and checking the audit log for `magic_link_delivered` or
-`magic_link_delivery_failed`.
+## Option A — your own mail Worker
 
----
-
-## Option A: Cloudflare service binding (recommended)
-
-A service binding keeps the OTP delivery path entirely within Cloudflare's
-network (no outbound HTTPS call). You deploy a small mail worker that receives
-cesauth's JSON envelope and calls your SMTP or email API.
-
-### wrangler.toml
+This is the flexible choice. It works with any provider, and lets you
+write the message yourself.
 
 ```toml
 [[services]]
-binding     = "MAGIC_LINK_MAILER"
-service     = "your-mail-worker"
-environment = "production"
+binding = "MAGIC_LINK_MAILER"
+service = "your-mail-worker"
 ```
 
-### Envelope received by your mail worker
+Your Worker receives a `POST` with this JSON, and should answer `2xx` once
+the message is accepted:
 
 ```json
 {
-  "recipient":  "user@example.com",
-  "handle":     "challenge-handle-abc",
-  "code":       "ABCD1234",
-  "locale":     "ja",
-  "tenant_id":  "tenant_xyz",
-  "reason":     "initial_auth"
+  "recipient": "user@example.com",
+  "handle":    "2f0c…",
+  "code":      "ABCD2345",
+  "locale":    "ja",
+  "tenant_id": "tenant-default",
+  "reason":    "initial_auth"
 }
 ```
 
-`reason` is one of `initial_auth`, `returning_user_auth`, `anonymous_promote`.
+- `reason` is `initial_auth` or `anonymous_promote`.
+- **For an invitation, `code` is a complete URL**, and `reason` is still
+  `initial_auth`. Check whether `code` starts with `https://`, and word the
+  message to match.
+- `code` signs the user in. Do not log or store it.
 
-Your mail worker renders the email body and sends it. cesauth considers
-delivery successful when the worker returns HTTP 2xx.
+## Option B — a provider's HTTPS API
 
-### Security note
-
-Your mail worker receives `code` in plaintext. Ensure:
-- The worker does NOT log `code` to any persistent store.
-- The worker uses `wrangler secret put` for SMTP credentials, not
-  `[vars]` in `wrangler.toml`.
-- TLS is enforced on the SMTP connection.
-
----
-
-## Option B: HTTPS provider
-
-For providers that accept an authenticated JSON POST (SendGrid, Resend,
-Postmark, Mailgun, SES via API Gateway), set:
+cesauth sends a **SendGrid v3** request body with a single `Authorization`
+header. A provider that expects another shape needs Option A.
 
 ```sh
-wrangler secret put MAILER_PROVIDER_URL
-# e.g.: https://api.sendgrid.com/v3/mail/send
-
-wrangler secret put MAILER_PROVIDER_AUTH_HEADER
-# e.g.: Bearer SG.xxxxxx
-
-wrangler secret put MAILER_PROVIDER_FROM_ADDRESS
-# e.g.: noreply@example.com
-
-# Optional:
-wrangler secret put MAILER_PROVIDER_FROM_NAME
-# e.g.: Example App
+wrangler secret put MAILER_PROVIDER_URL           # https://api.sendgrid.com/v3/mail/send
+wrangler secret put MAILER_PROVIDER_AUTH_HEADER   # Bearer SG.xxxxx
+wrangler secret put MAILER_PROVIDER_FROM_ADDRESS  # noreply@example.com
+wrangler secret put MAILER_PROVIDER_FROM_NAME     # optional
 ```
 
-cesauth sends a SendGrid v3-compatible JSON body. For providers with a
-different shape, deploy a thin translation proxy or use the service binding
-adapter instead.
+The message text is fixed, in English or Japanese, and is worded for a
+sign-in code. Invitations use the same text around their link.
 
-### Timing note
+The call is made while the user waits, so a slow provider slows the
+sign-in page.
 
-Provider latency varies. For maximum user experience, consider using
-`waitUntil` in your request handler to fire the mailer call after the
-HTTP response is already sent. cesauth's current implementation sends
-inline; this is a known trade-off tracked under ADR-015 §Q7.
+## Option C — no mail
 
----
-
-## Option C: Defer (unconfigured)
-
-If you don't configure any provider, cesauth uses `UnconfiguredMailer`.
-Every Magic Link issuance will be audited as:
-
-```json
-{"kind": "magic_link_delivery_failed", "reason": "handle=... kind=not_configured"}
-```
-
-Users will see the normal "check your inbox" page but never receive a code.
-This is the correct default for deployments that use only Passkey auth and
-don't need Magic Link.
-
----
+This is a valid choice if every user signs in with a passkey. Magic links
+and invitations will not work.
 
 ## Local development
 
-In `wrangler dev` (`WRANGLER_LOCAL=1`), the `DevConsoleMailer` is active.
-It logs the challenge `handle` to the console but **never the OTP code**.
+`wrangler dev` with `WRANGLER_LOCAL="1"` prints one line per message:
 
-To retrieve the OTP during development:
-
-```sh
-wrangler d1 execute cesauth-db --local \
-  --command "SELECT code_hash FROM auth_challenges WHERE handle = '<handle>'"
+```text
+[magic_link dev] recipient=bob@example.com handle=2f0c… code=ABCD2345 reason=…
 ```
-
-The `code_hash` is a base64url SHA-256 of the plaintext code. For dev
-convenience, you can brute-force the 8-character code against the known
-alphabet (`ABCDEFGHJKMNPQRSTUVWXYZ23456789`) with a small script, or
-patch your dev flow to read the code from the challenge store directly.
-
----
 
 ## Monitoring
 
-Add these panels to your audit dashboard:
+| Audit event | `reason` contains | Meaning |
+|---|---|---|
+| `magic_link_delivered` | | The route accepted the message. |
+| `magic_link_delivery_failed` | `kind=not_configured` | No route is configured. |
+| `magic_link_delivery_failed` | `kind=permanent` | The provider rejected it. Check the credentials and sender. |
+| `magic_link_delivery_failed` | `kind=transient` | Temporary failure. The user can try again. |
 
-| Event kind | Signal |
-|---|---|
-| `magic_link_delivery_failed kind=not_configured` | No mailer configured |
-| `magic_link_delivery_failed kind=permanent` | Provider rejected address or config |
-| `magic_link_delivery_failed kind=transient` | Provider hiccup (monitor rate) |
-| `magic_link_delivered` | Successful delivery |
-
-Compute the delivery success rate as:
-
+```sh
+wrangler d1 execute cesauth --remote --command "
+  SELECT kind, reason, count(*) AS n FROM audit_events
+  WHERE kind IN ('magic_link_delivered', 'magic_link_delivery_failed')
+    AND ts > unixepoch('now', '-1 day')
+  GROUP BY kind, substr(reason, instr(reason, 'kind='));"
 ```
-magic_link_delivered / (magic_link_delivered + magic_link_delivery_failed)
-```
 
-A rate below 0.99 warrants investigation unless you have an intentional
-`not_configured` deployment.
-
----
-
-## Security considerations
-
-### Enumeration prevention
-
-cesauth returns the same "check your inbox" HTTP 200 response whether
-delivery succeeds or fails. This prevents an attacker from using the
-differential response to enumerate valid email addresses.
-
-### Provider-side responsibility
-
-Once the OTP leaves cesauth via `send()`, your mail provider's storage and
-pipeline become the trust boundary. Due diligence:
-
-- Use a provider that enforces TLS for SMTP relay.
-- Enable at-rest encryption for stored messages if your provider offers it.
-- Set a short message retention policy (OTPs expire in minutes; stored
-  OTPs beyond that are a liability).
-- Review your provider's handling of `X-Message-Id` and bounce webhooks.
-
-### Bounce handling
-
-cesauth does not currently process bounce notifications. A user with an
-invalid email address will be issued codes that are never delivered.
-This is not a security issue (the OTP is useless without the email), but
-it is an operational concern. Future work: a bounce adapter that flips
-`users.email_verified = false` or suppresses further sends.
+"Delivered" means the provider accepted the message, not that it reached
+the inbox. cesauth does not process bounces; watch those at the provider.
+A failed invitation mail is not in the audit log. It appears only as a
+`magic` log line, which is hidden unless `LOG_EMIT_SENSITIVE` is on.

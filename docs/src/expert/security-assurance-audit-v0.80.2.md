@@ -1,5 +1,8 @@
 # Security-Critical Assurance Audit — v0.80.2
 
+> **Historical record.** Written for 0.80.2. The gaps it lists were taken up
+> in RFCs 116 to 124. For today, see the [Security model](./security.md).
+
 **Status.** Complete. This audit fulfils deliverable §10.1 of the
 *Security-Critical Assurance Strategy* architect instruction and is the
 basis for RFCs 116–124 (`rfcs/proposed/`).

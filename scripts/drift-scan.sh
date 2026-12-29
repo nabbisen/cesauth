@@ -727,7 +727,7 @@ fi
 #
 # Every `X.Y.Z` git tag needs a `## [X.Y.Z]` CHANGELOG entry (root
 # CHANGELOG.md or an archive file under docs/changelog-archive/) and vice
-# versa. The two directions are named separately, as contributing.md's own
+# versa. The two directions are named separately, as releasing.md's own
 # rule does: "tagged, never documented" and "documented, never tagged" have
 # different remedies.
 #
@@ -737,7 +737,7 @@ fi
 # around a shallow clone.
 #
 # The ten historical mismatches are a named, dated exemption, carrying
-# contributing.md's own "do not add to this list" as the reason for the
+# releasing.md's own "do not add to this list" as the reason for the
 # five already recorded there, plus the five earliest tags researched for
 # this cycle. Staleness-checked (RFC 165 §3's pattern), so it cannot quietly
 # grow.
@@ -749,11 +749,11 @@ declare -a RELEASE_RECORD_EXEMPT=(
     "tagged-never-documented	0.3.1	tagged ~7 minutes after 0.3.0 on 2026-04-25 with no entry of its own; the archive's own Versioning history note's re-alignment table does not address it either"
     "tagged-never-documented	0.4.0	re-aligned by the archive's Versioning history note: this tarball's content is documented under CHANGELOG heading 0.5.0, not under its own tag"
     "tagged-never-documented	0.50.2	tagged, but its content is narrated inside the surrounding 0.50.1 and 0.50.3 entries' prose (docs/changelog-archive/CHANGELOG-0.50-to-0.59.md) rather than given its own heading"
-    "tagged-never-documented	0.79.6	contributing.md's pre-existing ruling: five patch releases (0.79.1-0.79.6) added seventeen registered routes during RFC 115 Phase C with no corresponding CHANGELOG headings -- do not add to this list"
-    "documented-never-tagged	0.50.3	contributing.md's pre-existing list -- do not add to this list"
-    "documented-never-tagged	0.64.0	contributing.md's pre-existing list -- do not add to this list"
-    "documented-never-tagged	0.78.13	contributing.md's pre-existing list: the declared baseline of the governing requirements and external-design specs, so the tree those documents describe cannot be checked out -- do not add to this list"
-    "documented-never-tagged	0.79.7	contributing.md's pre-existing list -- do not add to this list"
+    "tagged-never-documented	0.79.6	releasing.md's pre-existing ruling: five patch releases (0.79.1-0.79.6) added seventeen registered routes during RFC 115 Phase C with no corresponding CHANGELOG headings -- do not add to this list"
+    "documented-never-tagged	0.50.3	releasing.md's pre-existing list -- do not add to this list"
+    "documented-never-tagged	0.64.0	releasing.md's pre-existing list -- do not add to this list"
+    "documented-never-tagged	0.78.13	releasing.md's pre-existing list: the declared baseline of the governing requirements and external-design specs, so the tree those documents describe cannot be checked out -- do not add to this list"
+    "documented-never-tagged	0.79.7	releasing.md's pre-existing list -- do not add to this list"
 )
 
 CHANGELOG_FILES=("${REPO_ROOT}/CHANGELOG.md")

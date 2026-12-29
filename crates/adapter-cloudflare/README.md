@@ -1,3 +1,7 @@
-# cesauth adapter-cloudflare
+# cesauth-adapter-cloudflare
 
-Cloudflare adapter (Durable Objects, D1, KV, R2) for cesauth.
+Implements the ports of `cesauth-core` with Cloudflare D1, KV and Durable
+Objects, and sends mail.
+
+Part of [cesauth](../../README.md). See
+[Crate layout](../../docs/src/expert/crate-layout.md).

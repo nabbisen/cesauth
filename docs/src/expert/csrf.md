@@ -1,108 +1,68 @@
-# CSRF model
+# CSRF
 
-cesauth applies CSRF defense by route, choosing one of four
-mechanisms based on the route's authentication and content type.
-The detailed per-route audit lives in [`csrf-audit.md`](./csrf-audit.md);
-this chapter is the design overview.
+Cross-site request forgery means that another website makes the user's
+browser send a request that carries the user's cookies. Every route that
+changes something relies on one of these defences. The per-route list is the
+CSRF column of [Route contracts](./route-contracts.md).
 
-## Defense mechanisms
-
-| Mechanism | When it applies | What stops the attacker |
+| Defence | Used for | Why it works |
 |---|---|---|
-| **CSRF token** | Browser-cookie-authenticated form POSTs | Attacker page can't read the `__Host-cesauth-csrf` cookie (HttpOnly + `__Host-` prefix prevents cross-origin Set-Cookie). Without the cookie's value, the attacker can't echo it in the form field. |
-| **Origin/Referer check** | State-clearing routes with no UI form (e.g. `/logout`) | Attacker page's request carries the attacker's `Origin` (or `Referer`), not cesauth's. |
-| **CORS preflight** | JSON-only POSTs | Cross-origin `application/json` triggers a preflight that cesauth doesn't grant. |
-| **`Authorization: Bearer`** | Bearer-token-authenticated routes | Browsers can't auto-send `Authorization` from a cross-origin form; only same-origin JS can set it, and same-origin JS isn't a CSRF vector. |
+| **Token** | Forms | The form repeats a random value that is also in a cookie. Another site can neither read nor set that cookie. |
+| **Exact JSON content type** | Passkey routes, account deletion | A browser asks permission before it sends `application/json` to another site, and cesauth never gives it. |
+| **`Origin` check** | `POST /logout` | The browser says which site sent the request. |
+| **`Authorization` header** | Machine clients, some admin actions | A browser never adds it by itself. |
+| **`SameSite=Strict` cookie** | The admin cookie | The browser does not send it with requests that start on another site. |
 
-## Protected endpoints
+## Which route uses what
 
-| Endpoint                                  | Mechanism                              |
-|-------------------------------------------|----------------------------------------|
-| `GET  /authorize`                         | Read-only; sets the CSRF cookie        |
-| `POST /magic-link/request`                | CSRF token (form) / CORS preflight (JSON) |
-| `POST /magic-link/verify`                 | CSRF token (form, added v0.24.0) / CORS preflight (JSON) |
-| `POST /webauthn/register/finish`          | JSON-only — CORS preflight             |
-| `POST /webauthn/authenticate/finish`      | JSON-only — CORS preflight             |
-| `POST /api/v1/anonymous/promote`          | JSON-only — CORS preflight             |
-| `POST /admin/console/*`                   | `Authorization: Bearer` (admin token)  |
-| `POST /admin/tenancy/*`                   | `Authorization: Bearer` (admin token)  |
-| `POST /admin/t/<slug>/*`                  | `Authorization: Bearer` (user-as-bearer per ADR-002) |
-| `POST /api/v1/...`                        | `Authorization: Bearer` (admin token)  |
-| `POST /oauth/token`                       | OAuth client_secret + grant secret     |
-| `POST /oauth/revoke`                      | OAuth client_secret                    |
-| `POST /logout`                            | Origin/Referer check                   |
+| Routes | Defence |
+|---|---|
+| `POST /magic-link/request`, `/magic-link/verify` | Token for forms. A JSON request needs none. |
+| `POST /me/security/…` forms, `/admin/t/…` forms | Token |
+| `POST /accept-invite` | None needed: it changes nothing. The sign-in that follows uses a token. |
+| `POST /webauthn/register/*`, `/webauthn/authenticate/finish`, `/me/security/delete-account` | Exact JSON content type |
+| `POST /admin/login` and console forms | Token, plus the admin cookie being `Strict` |
+| `POST /admin/console/clients…` | Token in the `X-CSRF-Token` header |
+| `POST /admin/console/…` for tokens (disable), thresholds, bucket verify, preview and apply | Only the `Authorization` header is accepted; the admin cookie is ignored |
+| `/api/v1/…` | `Authorization` header, or the `Strict` admin cookie |
+| `/token`, `/introspect`, `/revoke` | Client credentials; no cookies are read |
+| `POST /logout` | `Origin` must equal `WEBAUTHN_RP_ORIGIN`; if absent, `Referer` is checked; if both are absent, the request is refused |
 
-## The pattern
+`SameSite` treats all subdomains of one domain as the same site. Do not host
+content you do not trust next to cesauth, for example on
+`user-pages.example.com` beside `auth.example.com`.
 
-1. Client loads a page that renders a form. The server sets
-   `__Host-cesauth-csrf=<random>` as `HttpOnly; Secure;
-   SameSite=Strict; Path=/`.
-2. The form includes a hidden field `<input name="csrf"
-   value="<random>">` with the same value.
-3. On POST, the handler compares the cookie to the form field.
-   Equal (constant-time) and non-empty → accept. Otherwise reject
-   with 403.
+## How the token works
 
-Cookie is `HttpOnly` because the form template renders the token
-into the HTML directly — client-side JavaScript never reads the
-cookie. This protects against XSS stealing the token.
+1. A page or its `.json` endpoint creates 24 random bytes, sets them in the
+   cookie `__Host-cesauth-csrf`, and returns the same value for the form.
+2. The form sends it back as `csrf`, or a script as `X-CSRF-Token`.
+3. The server compares the two in constant time. Missing or different values
+   are refused with `400`.
 
-## Why `SameSite=Strict`
+The cookie is `HttpOnly`, `Secure` and `SameSite=Strict`. The token is not
+tied to a session, and each new page replaces it, so a form left open in
+another tab can fail; reloading fixes it.
 
-The CSRF cookie is `Strict` (the session cookie is `Lax`). `Strict`
-prevents the cookie from being sent on *any* cross-site navigation
-— including the link a phishing site might construct. `Lax` would
-suffice against the canonical CSRF attack, but `Strict` costs
-nothing here because the token is only ever checked during a
-same-site form POST.
+If random numbers cannot be generated, the page fails. It never falls back
+to a predictable token.
 
-## Why JSON bypasses
+`GET /login` does not set this cookie, which is why the
+[email form fails today](../known-limitations.md#signing-in).
 
-Cross-origin `application/json` POSTs trigger a CORS preflight.
-Without explicit `Access-Control-Allow-Origin` on cesauth's side
-(which we do not grant to arbitrary origins), the browser refuses
-to send the request. So a cross-site attacker cannot construct a
-JSON POST from the victim's browser at all. A simple request —
-`application/x-www-form-urlencoded`, `multipart/form-data`, or
-`text/plain` — can be made cross-origin without preflight, which is
-why those paths get CSRF'd.
+## Scripts and `curl`
 
-The implementation gates on `content-type`:
+- Use the `Authorization` header where a route accepts it.
+- For a console route that needs a token, fetch the matching `.json` page
+  first, keep the cookie, and send the token back.
+- For `/logout`, send an `Origin` header with cesauth's own origin.
 
-```rust
-fn requires_csrf(req: &Request) -> bool {
-    match req.content_type() {
-        Some(ct) if ct.starts_with("application/x-www-form-urlencoded") => true,
-        Some(ct) if ct.starts_with("multipart/form-data")               => true,
-        Some(ct) if ct.starts_with("text/plain")                        => true,
-        _ => false,  // application/json and everything else
-    }
-}
-```
+## When you add a route
 
-## Constant-time compare
-
-Token compare uses a constant-time loop:
-
-```rust
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    if a.len() != b.len() { return false; }
-    let mut diff = 0u8;
-    for (x, y) in a.iter().zip(b.iter()) {
-        diff |= x ^ y;
-    }
-    diff == 0
-}
-```
-
-Same helper is used for admin bearer token comparison. The
-compiler could in theory rewrite this, but the `#[inline]`
-attribute is deliberately omitted to reduce that risk, and the
-pattern matches what mainstream crypto libraries do.
-
-## Cookie name rationale
-
-`__Host-cesauth-csrf` uses the `-` separator (not `_`) to match the
-hyphenated form used by the rest of cesauth's cookies. The `__Host-`
-prefix requires `Secure`, `Path=/`, and no `Domain` — same
-constraints as the session cookie.
+1. If it changes something and reads a cookie, it needs one of the first
+   three defences. `SameSite` alone is not enough for user routes, because
+   the session cookie is `Lax`.
+2. For JSON, call `csrf::require_json_content_type`. Do not test the header
+   with your own string comparison.
+3. Add a test in which the request is refused, and one in which it succeeds.
+4. Fill in the CSRF column in `route-contracts.md`.

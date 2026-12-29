@@ -51,7 +51,7 @@ window:
   the fix being released.
 - If the issue is actively exploited, we may shorten the window.
 - If the fix requires coordination with upstream projects (Cloudflare
-  platform, `worker-rs`, `jsonwebtoken`, `ed25519-dalek`, etc.), we
+  platform, `worker-rs`, `ed25519-dalek`, etc.), we
   may extend the window; we will communicate the reason.
 
 After the disclosure date, the advisory becomes public with credit
@@ -104,10 +104,11 @@ Issues in the **cesauth codebase itself**:
   `WRANGLER_LOCAL="1"` in production, reuses `JWT_SIGNING_KEY` across
   environments, or fails to rotate credentials is not a cesauth
   vulnerability — but guidance on avoiding the footgun is welcome.
-- **Denial of service via unreasonable request volume.** Rate
-  limiting in cesauth is tunable via `wrangler.toml` `[vars]`; a
-  report that cesauth falls over at a rate the operator has not
-  budgeted for is a capacity-planning matter, not a security issue.
+- **Denial of service through sheer volume.** Some limits are fixed in the
+  code and some can be set; see
+  [Rate limits](../docs/src/expert/turnstile.md). A deployment that is
+  overwhelmed by more traffic than its operator planned for is a matter of
+  capacity. A way around a limit is in scope.
 - **Abuse of a deployed instance** (phishing, spam via Magic Link,
   content abuse). Report these under
   [`TERMS_OF_USE.md`](../TERMS_OF_USE.md) — that file has the abuse
@@ -119,7 +120,7 @@ cesauth is built on top of Cloudflare Workers, D1, and related services. While w
 
 - **Platform-Level Incidents:** Issues stemming from Cloudflare Workers runtime bugs, D1 database inconsistencies, KV storage failures, or global network outages are considered platform incidents, not cesauth vulnerabilities. In such cases, we will monitor Cloudflare's status page and advisories, and coordinate with the community to mitigate impact until Cloudflare resolves the issue.
 - **Configuration Responsibility:** The security of a deployed cesauth instance relies heavily on correct configuration (e.g., `wrangler.toml` settings, environment variables, and DNS records). Misconfigurations introduced by the operator (such as exposing dev routes in production or using weak secrets) are not vulnerabilities in the cesauth codebase. We provide documentation and pre-flight checks to assist, but the final responsibility for secure deployment lies with the operator.
-- **Third-Party Dependencies:** Vulnerabilities in upstream dependencies (e.g., `worker-rs`, `jsonwebtoken`) that are outside the scope of our control will be addressed by coordinating with the respective maintainers. We will track these issues and apply patches as soon as they are released upstream.
+- **Third-Party Dependencies:** Vulnerabilities in upstream dependencies (e.g., `worker-rs`, `ed25519-dalek`) that are outside the scope of our control will be addressed by coordinating with the respective maintainers. We will track these issues and apply patches as soon as they are released upstream.
 
 If you are unsure whether an issue is caused by cesauth logic or the Cloudflare platform, please report it. We will help triage the root cause.
 
@@ -133,49 +134,65 @@ reported than withheld.
 
 The following items are documented architectural decisions or known constraints in the current version of cesauth. They are **not** considered vulnerabilities for the purpose of this policy, provided they are used within their intended context. However, they represent potential attack surfaces that operators and users should be aware of.
 
-### Content Security Policy (CSP) Configuration
-- **Current State:** The login, OAuth authorization, and admin console pages currently utilize `Content-Security-Policy` with `'unsafe-inline'` for styles and scripts.
-- **Rationale:** This is a temporary measure to ensure compatibility with certain browser extensions and legacy template rendering engines.
-- **Mitigation:** The policy strictly enforces `frame-ancestors 'none'`, `base-uri 'none'`, and `default-src 'none'`, and disallows `'unsafe-eval'`. These controls are the primary defense against clickjacking and code injection.
-- **Roadmap:** Migration to nonce-based or hash-based CSP (removing `'unsafe-inline'`) is tracked in our ROADMAP. Reports regarding bypasses of the *existing* strict headers (e.g., `frame-ancestors`) remain in scope.
+The list of functions that do not behave as expected is in
+[Known limitations](../docs/src/known-limitations.md). Reports about items on
+that list are welcome if you find a consequence that it does not mention.
 
-### Authentication Mechanisms
-- **No Per-Account Brute-Force Lockout:** cesauth does not implement account lockouts for failed login attempts because it does not support password authentication.
-- **Rationale:** Authentication is handled exclusively via Magic Links (high-entropy tokens) and WebAuthn (cryptography-based). These mechanisms inherently resist brute-force attacks due to token entropy and cryptographic signature verification.
-- **Future Considerations:** A per-client lockout mechanism for OIDC `client_secret` brute-forcing is planned for a future release. Until then, operators are advised to rely on Cloudflare's rate-limiting capabilities at the edge.
-- **Note:** If a report demonstrates that the token generation or signature verification logic itself is flawed (allowing prediction or forgery), this is a critical vulnerability and remains in scope.
+### Content Security Policy
 
-### Development Mode Behavior
-- **OTP Logging in `dev-delivery`:** In `dev-delivery` mode, One-Time Passwords (OTPs) are printed to the audit log for debugging purposes.
-- **Constraint:** This mode is strictly intended for local development (`WRANGLER_LOCAL="1"`).
-- **Operator Responsibility:** Production deployments **must** configure `MAGIC_LINK_MAIL_API_KEY` and ensure `dev-delivery` is disabled. Failure to do so is a deployment misconfiguration, not a software vulnerability. Guidance on securing production deployments is available in [`docs/src/deployment/preflight.md`](../docs/src/deployment/preflight.md).
+- Scripts and styles need a nonce; `'unsafe-inline'` and `'unsafe-eval'` are
+  not allowed. Pages with the browser app also allow `'wasm-unsafe-eval'`,
+  which WebAssembly needs.
+- See [Security headers](../docs/src/deployment/security-headers.md).
 
-### Admin Route Protection
-- **Header-Based Authorization:** The `/admin/*` routes require an `Authorization: Bearer` header.
-- **Implication:** Standard browser-based CSRF attacks are mitigated because browsers cannot automatically attach custom headers to cross-origin requests.
-- **Caveat:** This protection relies on the absence of a cookie-fallback path. If a future update introduces cookie-based authentication for admin routes, the CSRF audit (documented in [`docs/src/expert/csrf-audit.md`](../docs/src/expert/csrf-audit.md)) must be re-evaluated before release.
+### Authentication mechanisms
+
+- **There is no lockout per account**, because there are no passwords.
+- Mailed codes have eight characters, are valid for ten minutes, and allow a
+  limited number of attempts. Authenticator-app codes also have a limit.
+- There is no lockout for guessing a client's `client_secret`. The secrets
+  are generated with high entropy. Operators can add a rate limit at
+  Cloudflare.
+- A way to predict codes or to bypass these limits is in scope.
+
+### Development mode
+
+- With `WRANGLER_LOCAL="1"`, codes are printed to the console of the Worker,
+  and `/__dev/…` works. It is meant for a local computer only.
+- An operator who sets it on a server has made a configuration mistake. The
+  [pre-flight checklist](../docs/src/deployment/preflight.md) covers this.
+
+### Admin routes
+
+- Operators authenticate with an `Authorization` header or with the cookie
+  `__Host-cesauth_admin`, which is `HttpOnly`, `Secure` and
+  `SameSite=Strict`.
+- Forms in the consoles also carry a CSRF token. See
+  [CSRF protection](../docs/src/expert/csrf.md).
+- Tokens for tenant administrators are not limited to their tenant yet; see
+  [Known limitations](../docs/src/known-limitations.md#tenants-and-users).
 
 **Important Note:** While these limitations are documented, they do not absolve operators of the responsibility to secure their deployments. Any exploit that goes *beyond* these documented limitations (e.g., a CSP bypass that defeats `frame-ancestors`, or a brute-force attack on a correctly implemented Magic Link) is considered a valid security report.
 
 ## Safe harbor
 
-We support responsible security research. If you act in good faith and follow this policy — specifically, you do not access data that is not yours, you do not degrade service for other users, and you give us reasonable time to respond — We intend not to pursue legal action against researchers who act in good faith and comply with this policy. However, this safe harbor does not override Cloudflare's Terms of Service, applicable laws, or the rights of third parties. If your actions cause significant damage or violate these terms, we reserve the right to take necessary measures.
+We support responsible security research. If you act in good faith and follow this policy — specifically, you do not access data that is not yours, you do not degrade service for other users, and you give us reasonable time to respond — we intend not to pursue legal action against you. However, this safe harbor does not override Cloudflare's Terms of Service, applicable laws, or the rights of third parties. If your actions cause significant damage or violate these terms, we reserve the right to take necessary measures.
 
 ## Fix delivery
 
-Security fixes are released as patch versions and documented in
-[`CHANGELOG.md`](../CHANGELOG.md) under the **Security** section of
-the release. A concurrent GitHub Security Advisory documents the
-CVE (if assigned), affected versions, and remediation.
+A security fix is released as a new version and described in
+[`CHANGELOG.md`](../CHANGELOG.md) under **Security**. A GitHub Security
+Advisory names the affected versions, the CVE if there is one, and what to
+do.
 
-For deployed instances, the upgrade path is normally a
-`git pull && wrangler deploy`. If a fix requires a schema migration
-or a secret rotation, the advisory will spell it out.
+To upgrade a deployment, follow
+[Upgrading](../docs/src/deployment/migration-procedures.md). `wrangler deploy`
+alone is not enough: the frontend must be built first, and a release can
+contain database migrations.
 
 ## See also
 
 - [`docs/src/expert/csrf.md`](../docs/src/expert/csrf.md) — CSRF model.
-- [`docs/src/expert/csrf-audit.md`](../docs/src/expert/csrf-audit.md) — v0.24.0 CSRF audit (re-runs documented).
 - [`docs/src/expert/security.md`](../docs/src/expert/security.md) — broader security model and pre-production release gates.
 - [`docs/src/expert/adr/007-security-response-headers.md`](../docs/src/expert/adr/007-security-response-headers.md) — ADR-007: HTTP security response headers.
 - [`docs/src/deployment/security-headers.md`](../docs/src/deployment/security-headers.md) — operator guide for HTTP security response headers.
