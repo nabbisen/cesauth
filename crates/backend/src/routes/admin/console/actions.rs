@@ -26,8 +26,8 @@ struct ThresholdBody {
 
 pub async fn threshold<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
     // RFC 152 half C, class B: JSON-only, bearer-header-only — see
-    // `auth::resolve_from_request_header_only`'s doc for why.
-    let principal = match auth::resolve_or_respond_header_only(&req, &ctx.env).await? {
+    // `auth::resolve_system_admin_header_only`'s doc for why.
+    let principal = match auth::resolve_system_admin_header_only(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };

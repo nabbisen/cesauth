@@ -35,7 +35,7 @@ pub async fn form_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response
 }
 
 pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_any_admin(&req, &ctx.env).await? {
         Ok(p)     => p,
         Err(resp) => return Ok(resp),
     };

@@ -84,8 +84,8 @@ and "redirect" only after that.
 |---|---|---|---|---|---|---|---|
 | POST | `/admin/users` | System admin (bearer) | `admin_user_created` | JSON | n/a | n/a | N/A (bearer) |
 | DELETE | `/admin/sessions/:id` | System admin (bearer) | `admin_session_revoked` | JSON | n/a | n/a | N/A (bearer) |
-| GET | `/admin/login` | System admin (bearer, pre-cookie) | `admin_login_failed` (unknown/disabled token only) | login form (no `?token=`) / confirmation page naming the identity + role, carrying a CSRF token (valid, resolvable `?token=`) — RFC 152 half B stage 2: no cookie is set on this GET any more | server | n/a | N/A (GET) |
-| POST | `/admin/login` | System admin (bearer, pre-cookie) | `admin_login_failed` (unknown/disabled token only) | redirect to `/admin/console` + sets `__Host-cesauth_admin` cookie | server | n/a | required |
+| GET | `/admin/login` | Admin token holder (pre-cookie) | `admin_login_failed` (unknown/disabled token only) | login form (no `?token=`) / confirmation page naming the identity + role, carrying a CSRF token (valid, resolvable `?token=`) — RFC 152 half B stage 2: no cookie is set on this GET any more | server | n/a | N/A (GET) |
+| POST | `/admin/login` | Admin token holder (pre-cookie) | `admin_login_failed` (unknown/disabled token only) | redirect to `/admin/console`, or to `/admin/t/:slug` for a token bound to a tenant user, + sets `__Host-cesauth_admin` cookie | server | n/a | required |
 | GET | `/admin/console` | System admin | none | overview page — nav + a bare reachability check, not the rollup RFC 161 found this doc overclaiming | client | n/a | N/A (GET) |
 | GET | `/admin/console.json` | System admin | none | JSON (`csrf_token`) | n/a | n/a | N/A (GET) |
 | GET | `/admin/console/cost` | System admin | none | placeholder — RFC 161 | client | n/a | N/A (GET) |
@@ -113,8 +113,8 @@ and "redirect" only after that.
 | POST | `/me/security/delete-account/request` | authenticated user | `deletion_requested` | redirect | client | n/a | required |
 | POST | `/me/security/delete-account/cancel` | authenticated user | `deletion_cancelled` | redirect | client | n/a | required |
 | GET  | `/admin/t/:slug/deletion-requests` | Tenant admin | none | HTML | server | `tenant_admin::tests::deletion_requests_page_renders_the_real_csrf_token` | N/A (GET) |
-| POST | `/admin/t/:slug/deletion-requests/:id/cancel` | Tenant admin | `deletion_cancelled` | redirect | client | n/a | required |
-| POST | `/admin/t/:slug/deletion-requests/:id/execute` | Tenant admin | `deletion_executed` | redirect | client | n/a | required |
+| POST | `/admin/t/:slug/deletion-requests/:id/cancel` | Tenant admin with `user:delete` | `deletion_cancelled` | redirect | client | n/a | required |
+| POST | `/admin/t/:slug/deletion-requests/:id/execute` | Tenant admin with `user:delete` | `deletion_executed` | redirect | client | n/a | required |
 | GET | `/admin/console/alerts` | System admin | none | placeholder — RFC 161 | client | n/a | N/A (GET) |
 | POST | `/admin/console/thresholds/:name` | System admin (bearer) | `admin_threshold_updated` | JSON | n/a | n/a | N/A (bearer) |
 | GET | `/admin/console/config/:bucket/edit` | System admin | none | edit form | server | n/a | N/A (GET) |

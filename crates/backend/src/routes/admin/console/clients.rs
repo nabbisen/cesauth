@@ -169,7 +169,7 @@ fn parse_token_auth_method(s: Option<&str>) -> std::result::Result<TokenAuthMeth
 }
 
 pub async fn create<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_system_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -260,7 +260,7 @@ struct UpdateClientBody {
 }
 
 pub async fn update<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_system_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -341,7 +341,7 @@ pub async fn update<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
 // -------------------------------------------------------------------------
 
 pub async fn rotate_secret<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_system_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -381,7 +381,7 @@ pub async fn rotate_secret<D>(req: Request, ctx: RouteContext<D>) -> Result<Resp
 // -------------------------------------------------------------------------
 
 pub async fn delete<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_system_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };

@@ -54,9 +54,12 @@ refresh tokens until those expire.
 ## Account deletion
 
 Users ask for it themselves on `/me/security`. The account is deleted 30
-days later by the daily task. Until then the user, or a tenant
-administrator, can cancel it at `/admin/t/<slug>/deletion-requests`, where
-it can also be carried out at once.
+days later by the daily task. Until then the user can cancel it on
+`/me/security`. In the tenant's area,
+`/admin/t/<slug>/deletion-requests`, it can be cancelled or carried out at
+once by someone with the permission `user:delete`. `role-tenant-admin` does
+not have it; `role-system-admin`, [given](#give-a-role) for the tenant,
+does.
 
 | Removed | Kept |
 |---|---|
@@ -136,13 +139,15 @@ itself: add `"expires_at"` in Unix seconds.
 3. With a `super` token, open
    `/admin/tenancy/users/USER_ID/tokens/new`, choose the role `read_only`,
    and create a token.
-4. Send them the token over a safe channel. They sign in at `/admin/login`
-   and then open `/admin/t/<slug>`.
+4. Send them the token over a safe channel. They sign in at `/admin/login`,
+   which takes them to `/admin/t/<slug>`.
 
-> **Give such a token only to people you trust with the whole
-> deployment**, not to customers. Always choose `read_only`: what the
-> person may do in their tenant comes from the assignment in step 2, not
-> from the token's role.
+The token works only in that tenant's area. What the person may do there
+comes from the assignment in step 2, not from the token's role.
+
+> A person who may give roles in a tenant can give any role there, including
+> `role-system-admin`, to themselves as well. Treat a tenant administrator as
+> someone with every permission in that tenant.
 
 ## Invitations
 

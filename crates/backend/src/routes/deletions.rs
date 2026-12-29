@@ -305,7 +305,7 @@ pub async fn cancel_self<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Re
 /// into the template — the same mint-then-render order `html_response`
 /// callers use elsewhere (RFC 146).
 pub async fn admin_list<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_any_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -345,7 +345,7 @@ pub async fn admin_list<D>(req: Request, ctx: RouteContext<D>) -> Result<Respons
 /// else: absent or cross-tenant is a 404 with no audit event (D8), so a
 /// tenant admin cannot learn that another tenant's request id exists.
 pub async fn admin_cancel<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_any_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -353,6 +353,14 @@ pub async fn admin_cancel<D>(mut req: Request, ctx: RouteContext<D>) -> Result<R
         Ok(c)  => c,
         Err(r) => return Ok(r),
     };
+    if let Err(r) = gate::check_action(
+        &ctx_ta,
+        cesauth_core::authz::types::PermissionCatalog::USER_DELETE,
+        cesauth_core::authz::types::ScopeRef::Tenant { tenant_id: &ctx_ta.tenant.id },
+        &ctx,
+    ).await? {
+        return Ok(r);
+    }
 
     let cookie_header = req.headers().get("cookie").ok().flatten().unwrap_or_default();
     let form = req.form_data().await?;
@@ -417,7 +425,7 @@ pub async fn admin_cancel<D>(mut req: Request, ctx: RouteContext<D>) -> Result<R
 /// the sweep instead passes `"sweep"` (D6), so the two actors are
 /// distinguishable from the row alone, with no new `EventKind`.
 pub async fn admin_execute<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_any_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -425,6 +433,14 @@ pub async fn admin_execute<D>(mut req: Request, ctx: RouteContext<D>) -> Result<
         Ok(c)  => c,
         Err(r) => return Ok(r),
     };
+    if let Err(r) = gate::check_action(
+        &ctx_ta,
+        cesauth_core::authz::types::PermissionCatalog::USER_DELETE,
+        cesauth_core::authz::types::ScopeRef::Tenant { tenant_id: &ctx_ta.tenant.id },
+        &ctx,
+    ).await? {
+        return Ok(r);
+    }
 
     let cookie_header = req.headers().get("cookie").ok().flatten().unwrap_or_default();
     let form = req.form_data().await?;

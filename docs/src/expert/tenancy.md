@@ -153,8 +153,8 @@ that are hard to undo show a preview and ask for confirmation.
 
 `/admin/t/<slug>` is for a tenant's own administrators. It requires an admin
 token that is bound to a user whose **home** is this tenant. Operators' own
-tokens do not work here, by design
-([ADR-003](./adr/003-system-admin-from-tenant-view.md)).
+tokens do not work here, and a tenant user's token works nowhere else, by
+design ([ADR-003](./adr/003-system-admin-from-tenant-view.md)).
 
 | Page | Purpose |
 |---|---|

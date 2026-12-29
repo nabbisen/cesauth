@@ -14,7 +14,7 @@ pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
 pub async fn page_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     let _admin = match crate::routes::admin::operator_json_api::resolve_admin(&req, &ctx).await? {
         Ok(a)  => a,
-        Err(_) => return Response::error("Unauthorized", 401),
+        Err(r) => return Ok(r),
     };
     crate::routes::admin::operator_json_api::csrf_json()
 }

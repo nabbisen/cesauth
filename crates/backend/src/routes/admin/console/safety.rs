@@ -55,7 +55,7 @@ pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
 /// route is ever built (closing RFC 161's gap here), it needs the
 /// stage-1 pattern at that point, not before.
 pub async fn verify<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond_header_only(&req, &ctx.env).await? {
+    let principal = match auth::resolve_system_admin_header_only(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };

@@ -11,7 +11,7 @@
 //!   the attestation workflow.
 //!
 //! Every admin request flows through the same principal-resolution step
-//! in [`auth::resolve_from_request`]: check `Authorization: Bearer ...`
+//! in [`auth`]: check `Authorization: Bearer ...`
 //! against `ADMIN_API_KEY` (super bootstrap) first, else look up in the
 //! D1 `admin_tokens` table. The matched principal's role is then
 //! checked against the action the handler is about to perform via

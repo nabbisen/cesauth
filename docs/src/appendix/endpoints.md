@@ -39,7 +39,9 @@ See [Integrating an application](../integrating.md).
 ## For operators
 
 These need an [admin token](../expert/admin-console.md#admin-tokens): as
-`Authorization: Bearer …`, or as the cookie set by `/admin/login`.
+`Authorization: Bearer …`, or as the cookie set by `/admin/login`. A token
+bound to a tenant user is for `/admin/t/…` only; the other routes answer
+`403`.
 
 | Method | Path | Purpose |
 |---|---|---|

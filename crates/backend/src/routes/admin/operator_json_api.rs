@@ -19,7 +19,7 @@ pub async fn resolve_admin<D>(
     req:  &Request,
     ctx:  &RouteContext<D>,
 ) -> Result<std::result::Result<cesauth_core::admin::types::AdminPrincipal, Response>> {
-    match auth::resolve_or_respond(req, &ctx.env).await? {
+    match auth::resolve_system_admin(req, &ctx.env).await? {
         Ok(p)     => Ok(Ok(p)),
         Err(resp) => Ok(Err(resp)),
     }

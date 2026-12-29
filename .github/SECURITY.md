@@ -169,8 +169,8 @@ that list are welcome if you find a consequence that it does not mention.
   `SameSite=Strict`.
 - Forms in the consoles also carry a CSRF token. See
   [CSRF protection](../docs/src/expert/csrf.md).
-- Tokens for tenant administrators are not limited to their tenant yet; see
-  [Known limitations](../docs/src/known-limitations.md#tenants-and-users).
+- A token bound to a tenant user works only under `/admin/t/<slug>/`, for
+  that user's tenant. Every other admin route refuses it.
 
 **Important Note:** While these limitations are documented, they do not absolve operators of the responsibility to secure their deployments. Any exploit that goes *beyond* these documented limitations (e.g., a CSP bypass that defeats `frame-ancestors`, or a brute-force attack on a correctly implemented Magic Link) is considered a valid security report.
 

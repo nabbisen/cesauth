@@ -222,7 +222,7 @@ pub fn extract_login_next<'a>(cookie_header: &'a str) -> Option<&'a str> {
 ///   failures (cookie key missing — operator misconfig).
 ///
 /// This shape (Result<Result>) matches what
-/// `crate::admin::auth::resolve_or_respond` does for admin
+/// `crate::admin::auth::resolve_system_admin` does for admin
 /// routes — it lets the caller distinguish "user not signed
 /// in, here's the response to send" from "something really
 /// went wrong".

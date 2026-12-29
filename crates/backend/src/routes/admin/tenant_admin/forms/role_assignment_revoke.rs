@@ -42,7 +42,7 @@ async fn gate_and_load<D>(
     req: &Request,
     ctx: &RouteContext<D>,
 ) -> Result<std::result::Result<(cesauth_core::tenant_admin::TenantAdminContext, RoleAssignment, User, String), Response>> {
-    let principal = match auth::resolve_or_respond(req, &ctx.env).await? {
+    let principal = match auth::resolve_any_admin(req, &ctx.env).await? {
         Ok(p)     => p,
         Err(resp) => return Ok(Err(resp)),
     };

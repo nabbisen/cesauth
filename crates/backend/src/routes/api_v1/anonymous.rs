@@ -41,7 +41,7 @@
 //!   structurally the same shape as `routes::oidc::userinfo_handler`'s own
 //!   independent header-only resolver (RFC 152 half C cycle 2), so it is
 //!   named as that same cell's bearer-alt case in `route-contracts-check.sh`
-//!   rather than reusing the shared admin `resolve_from_request_header_only`
+//!   rather than reusing the shared admin `resolve_system_admin_header_only`
 //!   it has no relationship to.
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};

@@ -90,7 +90,7 @@ pub async fn request<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respon
     // comparison happens immediately after.
     let content_type = req.headers().get("content-type").ok().flatten();
     let is_form = content_type.as_deref()
-        .map(|ct| !ct.contains("application/json"))
+        .map(|ct| !csrf::is_json_content_type(Some(ct)))
         .unwrap_or(true);
     let cookie_csrf: Option<String> = if is_form {
         req.headers().get("cookie").ok().flatten()
@@ -102,7 +102,7 @@ pub async fn request<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respon
     // The login form is `application/x-www-form-urlencoded`; a non-form
     // JSON caller works equally well. We accept both shapes.
     let body: RequestBody = match content_type.as_deref() {
-        Some(ct) if ct.contains("application/json") => {
+        Some(ct) if csrf::is_json_content_type(Some(ct)) => {
             req.json().await.unwrap_or_default()
         }
         _ => {

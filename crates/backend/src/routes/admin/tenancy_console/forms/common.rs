@@ -16,7 +16,7 @@ pub async fn require_manage(
     req: &Request,
     env: &worker::Env,
 ) -> Result<std::result::Result<AdminPrincipal, Response>> {
-    let principal = match auth::resolve_or_respond(req, env).await? {
+    let principal = match auth::resolve_system_admin(req, env).await? {
         Ok(p)    => p,
         Err(resp) => return Ok(Err(resp)),
     };

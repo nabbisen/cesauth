@@ -6,6 +6,14 @@
 //! [`ensure_role_allows`] turns a missing capability into a 403 in one
 //! line.
 //!
+//! A handler chooses one of two doors, and the name says which:
+//!
+//! - [`resolve_system_admin`] (and its header-only form) for every
+//!   system-wide route. A token bound to a tenant user is refused here,
+//!   whatever its role (ADR-003).
+//! - [`resolve_any_admin`] only under `/admin/t/:slug/`, where
+//!   `tenant_admin::gate` checks that the user belongs to the tenant.
+//!
 //! Why a wrapper here and not directly in each handler: the legacy
 //! `create_user` / `revoke_session` handlers (pre-0.3) spelled the
 //! bearer-compare inline with `ADMIN_API_KEY`. In v0.3 we centralize so
@@ -123,7 +131,7 @@ async fn resolve_bearer(
 ///
 /// Logs a `AdminLoginFailed` audit event on any non-success path so
 /// operators can spot bearer-guessing from the audit log (§13).
-pub async fn resolve_from_request(
+async fn resolve_from_request(
     req: &Request,
     env: &Env,
 ) -> std::result::Result<AdminPrincipal, AuthFailure> {
@@ -138,7 +146,7 @@ pub async fn resolve_from_request(
 /// credential on these routes removes the need for a double-submit
 /// token, rather than adding one as ceremony around a caller that has
 /// no cookie jar to carry it in.
-pub async fn resolve_from_request_header_only(
+async fn resolve_from_request_header_only(
     req: &Request,
     env: &Env,
 ) -> std::result::Result<AdminPrincipal, AuthFailure> {
@@ -179,21 +187,47 @@ pub fn forbidden_response(f: AuthFailure) -> Response {
     resp
 }
 
-/// Convenience: caller pattern is "resolve or return the error response".
-pub async fn resolve_or_respond(req: &Request, env: &Env) -> Result<std::result::Result<AdminPrincipal, Response>> {
+/// Resolve the admin for a **system-wide** route: `/admin/console/*`,
+/// `/admin/tenancy/*`, `/admin/users`, `/admin/sessions/*` and the admin
+/// part of `/api/v1/*`. A token bound to a tenant user gets 403.
+pub async fn resolve_system_admin(req: &Request, env: &Env) -> Result<std::result::Result<AdminPrincipal, Response>> {
+    match resolve_from_request(req, env).await {
+        Ok(p)  => Ok(system_only(p)),
+        Err(f) => Ok(Err(forbidden_response(f))),
+    }
+}
+
+/// **RFC 152 half C.** Header-only counterpart of [`resolve_system_admin`] —
+/// see [`resolve_from_request_header_only`].
+pub async fn resolve_system_admin_header_only(req: &Request, env: &Env) -> Result<std::result::Result<AdminPrincipal, Response>> {
+    match resolve_from_request_header_only(req, env).await {
+        Ok(p)  => Ok(system_only(p)),
+        Err(f) => Ok(Err(forbidden_response(f))),
+    }
+}
+
+/// Resolve an admin of **either kind**. Only for `/admin/t/:slug/*`: the
+/// caller must pass the principal to `tenant_admin::gate`, which checks
+/// the tenant. Anywhere else, use [`resolve_system_admin`].
+pub async fn resolve_any_admin(req: &Request, env: &Env) -> Result<std::result::Result<AdminPrincipal, Response>> {
     match resolve_from_request(req, env).await {
         Ok(p)  => Ok(Ok(p)),
         Err(f) => Ok(Err(forbidden_response(f))),
     }
 }
 
-/// **RFC 152 half C.** Header-only counterpart of [`resolve_or_respond`] —
-/// see [`resolve_from_request_header_only`].
-pub async fn resolve_or_respond_header_only(req: &Request, env: &Env) -> Result<std::result::Result<AdminPrincipal, Response>> {
-    match resolve_from_request_header_only(req, env).await {
-        Ok(p)  => Ok(Ok(p)),
-        Err(f) => Ok(Err(forbidden_response(f))),
+/// Body of the 403 a tenant user's token gets on a system-wide route.
+const TENANT_TOKEN_REFUSED: &str =
+    "this admin token belongs to a tenant user; it works only under /admin/t/<your-tenant>/";
+
+fn system_only(principal: AdminPrincipal) -> std::result::Result<AdminPrincipal, Response> {
+    if principal.is_system_admin() {
+        return Ok(principal);
     }
+    let mut resp = Response::error(TENANT_TOKEN_REFUSED, 403)
+        .unwrap_or_else(|_| Response::empty().unwrap().with_status(403));
+    let _ = resp.headers_mut().set("cache-control", "no-store");
+    Err(resp)
 }
 
 // ─── RFC 100: Auth boilerplate macros ────────────────────────────────────
@@ -201,7 +235,7 @@ pub async fn resolve_or_respond_header_only(req: &Request, env: &Env) -> Result<
 /// Resolve the system-admin principal and enforce a required `AdminAction`.
 ///
 /// Expands to two statements that early-return on failure:
-/// 1. Bearer-token resolution via `auth::resolve_or_respond`
+/// 1. Bearer-token resolution via `auth::resolve_system_admin`
 /// 2. Role-level gate via `auth::ensure_role_allows`
 ///
 /// On success, binds the resolved `AdminPrincipal` to `$principal`.
@@ -216,7 +250,7 @@ pub async fn resolve_or_respond_header_only(req: &Request, env: &Env) -> Result<
 #[macro_export]
 macro_rules! require_system_admin {
     ($req:expr, $ctx:expr, $principal:ident, $action:expr) => {
-        let $principal = match $crate::routes::admin::auth::resolve_or_respond(&$req, &$ctx.env).await? {
+        let $principal = match $crate::routes::admin::auth::resolve_system_admin(&$req, &$ctx.env).await? {
             Ok(p)  => p,
             Err(r) => return Ok(r),
         };
@@ -245,7 +279,7 @@ macro_rules! require_system_admin {
 #[macro_export]
 macro_rules! require_tenant_admin_read {
     ($req:expr, $ctx:expr, $ctx_ta:ident, $permission:expr) => {
-        let _principal_ta = match $crate::routes::admin::auth::resolve_or_respond(&$req, &$ctx.env).await? {
+        let _principal_ta = match $crate::routes::admin::auth::resolve_any_admin(&$req, &$ctx.env).await? {
             Ok(p)  => p,
             Err(r) => return Ok(r),
         };
@@ -258,3 +292,6 @@ macro_rules! require_tenant_admin_read {
         }
     };
 }
+
+#[cfg(test)]
+mod tests;

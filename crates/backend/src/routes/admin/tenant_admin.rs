@@ -4,7 +4,7 @@
 //! Each handler runs through the same opening sequence:
 //!
 //! 1. **Resolve the bearer token to an `AdminPrincipal`** via the
-//!    existing `auth::resolve_or_respond`.
+//!    existing `auth::resolve_any_admin`.
 //! 2. **Run the tenant-admin auth gate**
 //!    ([`gate::resolve_or_respond`]) — checks that the principal is
 //!    user-bound (ADR-002), the URL slug resolves to a tenant, and

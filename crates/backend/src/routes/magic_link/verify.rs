@@ -144,9 +144,8 @@ pub async fn verify<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     // the OWASP "Use of Custom Request Headers" mitigation).
     let csrf_from_cookie = req.headers().get("cookie").ok().flatten()
         .and_then(|h| csrf::extract_from_cookie_header(&h).map(str::to_owned));
-    let is_json = matches!(
+    let is_json = csrf::is_json_content_type(
         req.headers().get("content-type").ok().flatten().as_deref(),
-        Some(ct) if ct.contains("application/json")
     );
 
     let body: VerifyBody = if is_json {

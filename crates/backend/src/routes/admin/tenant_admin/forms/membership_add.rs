@@ -60,7 +60,7 @@ pub async fn form_tenant_json<D>(req: Request, ctx: RouteContext<D>) -> Result<R
 }
 
 pub async fn submit_tenant<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_any_admin(&req, &ctx.env).await? {
         Ok(p) => p, Err(r) => return Ok(r),
     };
     let ctx_ta = match gate::resolve_or_respond(principal, &ctx).await? {
@@ -147,7 +147,7 @@ async fn gate_for_org<D>(
 ) -> Result<std::result::Result<(cesauth_core::tenant_admin::TenantAdminContext,
     cesauth_core::tenancy::types::Organization), Response>>
 {
-    let principal = match auth::resolve_or_respond(req, &ctx.env).await? {
+    let principal = match auth::resolve_any_admin(req, &ctx.env).await? {
         Ok(p) => p, Err(r) => return Ok(Err(r)),
     };
     let ctx_ta = match gate::resolve_or_respond(principal, ctx).await? {
@@ -271,7 +271,7 @@ async fn gate_for_group<D>(
 ) -> Result<std::result::Result<(cesauth_core::tenant_admin::TenantAdminContext,
     cesauth_core::tenancy::types::Group, String), Response>>
 {
-    let principal = match auth::resolve_or_respond(req, &ctx.env).await? {
+    let principal = match auth::resolve_any_admin(req, &ctx.env).await? {
         Ok(p) => p, Err(r) => return Ok(Err(r)),
     };
     let ctx_ta = match gate::resolve_or_respond(principal, ctx).await? {

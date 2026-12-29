@@ -3,7 +3,7 @@
 //!
 //! Every handler runs the same opening sequence:
 //!
-//! 1. **Resolve bearer → principal** (`auth::resolve_or_respond`).
+//! 1. **Resolve bearer → principal** (`auth::resolve_any_admin`).
 //! 2. **Tenant-admin gate** (`gate::resolve_or_respond`) — enforces
 //!    ADR-003's three invariants.
 //! 3. **`check_permission`** at the appropriate scope:

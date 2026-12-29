@@ -107,16 +107,9 @@ pub struct AdminPrincipal {
 }
 
 impl AdminPrincipal {
-    /// True iff this principal is a system-admin (no user binding).
-    /// Used by the v0.13.0+ resolution layer to decide whether the
-    /// caller is allowed to hit `/admin/tenancy/*` (system-admin only)
-    /// vs `/admin/t/<slug>/*` (user-as-bearer only).
-    ///
-    /// Added in v0.11.0 alongside `user_id`. Until v0.13.0 wires up
-    /// the resolution path, every constructed `AdminPrincipal` has
-    /// `user_id == None`, so this method returns `true` everywhere
-    /// — preserving the v0.10.0 behavior where the system-admin
-    /// console accepts every authenticated principal.
+    /// True iff this principal is a system admin: its token is not bound to
+    /// a tenant user. Only such a principal may use the system-wide admin
+    /// routes; a user-bound one is confined to `/admin/t/<slug>/` (ADR-003).
     pub fn is_system_admin(&self) -> bool {
         self.user_id.is_none()
     }

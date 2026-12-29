@@ -6,7 +6,7 @@
 //! navigation, but the same admin-bearer auth.
 //!
 //! Every handler resolves the bearer through
-//! `crate::routes::admin::auth::resolve_or_respond`, gates on
+//! `crate::routes::admin::auth::resolve_system_admin`, gates on
 //! `ViewTenancy` (open to every valid role), and emits HTML through
 //! `cesauth_frontend::tenancy_console::*` templates.
 //!

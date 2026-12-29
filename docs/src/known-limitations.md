@@ -39,7 +39,6 @@ and `/jwks.json` becomes invalid for your clients.
 |---|---|---|
 | **Suspending or deleting a tenant does not stop its users signing in.** | Tested for suspension | Also revoke their sessions, and block them in your applications. |
 | A user's status is not checked at `/authorize`, and there is no screen or API to disable a user. | Read | Delete the user, or revoke their sessions. |
-| **An admin token for a tenant administrator is not limited to that tenant.** On the operator routes it has the rights of its admin role. | Tested | Give such tokens only to people you trust with the whole deployment, always with the role `read_only`. |
 | Subscription changes need an existing subscription, but nothing creates one. | Read | Insert the row with SQL. |
 | Accepting an invitation makes the user a member of the tenant, but gives no permissions in it. | Read | [Assign a role](./expert/admin-operations.md#give-a-role) as well. |
 | The role on an invitation is not checked when it is issued. With a misspelt role the user gets an account, but no membership. | Read | Use exactly `owner`, `admin` or `member`. |

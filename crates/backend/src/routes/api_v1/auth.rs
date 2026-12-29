@@ -4,7 +4,7 @@
 //! resolves the admin bearer, gates on the requested capability, and
 //! returns either the principal (allowed) or a `Response` to short-
 //! circuit the request (forbidden / unauthorized). The shape mirrors
-//! the existing admin/console handlers' `auth::resolve_or_respond`
+//! the existing admin/console handlers' `auth::resolve_system_admin`
 //! plus `auth::ensure_role_allows`, but folds them into one call so
 //! API handlers stay small.
 
@@ -21,7 +21,7 @@ pub async fn require(
     req:    &Request,
     env:    &worker::Env,
 ) -> Result<std::result::Result<AdminPrincipal, Response>> {
-    let principal = match admin_auth::resolve_or_respond(req, env).await? {
+    let principal = match admin_auth::resolve_system_admin(req, env).await? {
         Ok(p)    => p,
         Err(resp) => return Ok(Err(resp)),
     };

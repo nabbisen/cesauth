@@ -28,11 +28,11 @@ use crate::audit::{self, EventKind};
 /// On success, returns `Ok(Ok(ctx))`. On any auth-gate failure,
 /// returns `Ok(Err(response))` where `response` carries the right
 /// status code and a short human-safe message. The double-Result
-/// matches the `auth::resolve_or_respond` pattern used elsewhere
+/// matches the `auth::resolve_any_admin` pattern used elsewhere
 /// in the worker layer.
 ///
 /// Caller contract: the principal must have already been resolved
-/// via `auth::resolve_or_respond`. This function does not re-do
+/// via `auth::resolve_any_admin`. This function does not re-do
 /// the bearer lookup; it picks up where that left off.
 pub async fn resolve_or_respond<D>(
     principal: AdminPrincipal,

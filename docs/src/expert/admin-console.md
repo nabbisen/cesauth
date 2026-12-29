@@ -57,6 +57,11 @@ To create one, open **Tokens → create new**, and choose a role and a name.
 [Admin operations](./admin-operations.md#admin-tokens) shows how to list and
 disable tokens, which the console cannot do.
 
+A token can also be bound to a tenant user, for
+[that tenant's own area](./tenancy.md#the-tenant-admin-area). The console,
+`/admin/tenancy`, `/api/v1` and the other operator routes answer `403` to
+such a token, whatever its role. That refusal is not recorded.
+
 A refused token is recorded as `admin_login_failed` with the reason
 `missing_bearer`, `unknown_token` or `disabled_token`. Being refused because
 the role is too low is **not** recorded.

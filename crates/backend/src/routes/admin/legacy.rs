@@ -8,7 +8,7 @@
 //!
 //! What changed in 0.3.0:
 //!
-//! * Bearer auth flows through [`super::auth::resolve_from_request`]
+//! * Bearer auth flows through [`super::auth::resolve_system_admin`]
 //!   instead of a direct `ADMIN_API_KEY` comparison. The
 //!   `ADMIN_API_KEY` bootstrap still works (resolves to a Super
 //!   principal); additional principals can be minted into
@@ -51,7 +51,7 @@ struct CreateUserBody {
 }
 
 pub async fn create_user<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_system_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -105,7 +105,7 @@ pub async fn create_user<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Re
 // -------------------------------------------------------------------------
 
 pub async fn revoke_session<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_system_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };

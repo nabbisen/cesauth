@@ -40,7 +40,7 @@ fn form_error(msg: &str) -> Result<Response> {
 // ---------------------------------------------------------------------------
 
 pub async fn issue<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_any_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -393,7 +393,7 @@ pub async fn list<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
 /// `TENANT_READ` rather than `issue`'s `GROUP_MEMBER_ADD` because this is
 /// a read, not the action that permission names.
 pub async fn list_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_any_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -447,7 +447,7 @@ pub async fn list_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response
 /// `list_json` — `SameSite=Strict` alone was the documented control, not
 /// the real one.
 pub async fn revoke<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_any_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };

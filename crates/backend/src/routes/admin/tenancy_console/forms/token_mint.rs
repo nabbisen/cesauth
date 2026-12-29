@@ -35,7 +35,7 @@ async fn require_token_mint(
     req: &Request,
     env: &worker::Env,
 ) -> Result<std::result::Result<cesauth_core::admin::types::AdminPrincipal, Response>> {
-    let principal = match auth::resolve_or_respond(req, env).await? {
+    let principal = match auth::resolve_system_admin(req, env).await? {
         Ok(p)     => p,
         Err(resp) => return Ok(Err(resp)),
     };

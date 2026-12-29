@@ -110,3 +110,6 @@ async fn enforce_turnstile(
     let expected = Some(cfg.rp_id.as_str());
     turnstile::verify(&HttpTurnstileVerifier, &secret, token, None, expected).await
 }
+
+#[cfg(test)]
+mod tests;

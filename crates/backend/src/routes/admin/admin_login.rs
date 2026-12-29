@@ -27,7 +27,7 @@
 //!     a freshly minted CSRF token.
 //!  2. **`POST /admin/login`** verifies that CSRF token, re-validates the
 //!     bearer, and only then sets `__Host-cesauth_admin` and `303`s to
-//!     `/admin/console`.
+//!     `/admin/console`, or to `/admin/t/<slug>` for a tenant user's token.
 //!
 //! This closes both consequences RFC 152 §6.2 named: nothing is set before
 //! validation (the denial-of-access case — a garbage token can no longer
@@ -57,15 +57,47 @@
 //!   disabled mid-session will fail the next `/admin/*` fetch, rendering a
 //!   401 page in the Leptos component.
 
-use worker::{FormEntry, Request, Response, Result, RouteContext};
+use worker::{Env, FormEntry, Request, Response, Result, RouteContext};
 
 use cesauth_cf::admin::CloudflareAdminPrincipalResolver;
+use cesauth_cf::ports::repo::CloudflareUserRepository;
+use cesauth_cf::tenancy::CloudflareTenantRepository;
 use cesauth_core::admin::ports::{AdminPrincipalResolver, AuthFailure};
-use cesauth_core::admin::types::Role;
+use cesauth_core::admin::types::{AdminPrincipal, Role};
+use cesauth_core::ports::repo::UserRepository;
+use cesauth_core::tenancy::ports::TenantRepository;
 use time::OffsetDateTime;
 
 use crate::audit::{self, EventKind};
 use crate::routes::admin::auth;
+
+/// Where `POST /admin/login` sends the principal: the operator console for
+/// a system admin, `/admin/t/<slug>` for a token bound to a tenant user.
+/// `Err` is the response to send when the user or tenant cannot be found.
+async fn landing_path(
+    principal: &AdminPrincipal,
+    env:       &Env,
+) -> std::result::Result<String, Response> {
+    let Some(user_id) = principal.user_id.as_deref() else {
+        return Ok("/admin/console".to_owned());
+    };
+    let refuse = |message: &str, status: u16| {
+        Response::error(message, status)
+            .unwrap_or_else(|_| Response::empty().unwrap().with_status(status))
+    };
+    let unavailable = || refuse("service temporarily unavailable", 503);
+    let gone = || refuse("this token's user or tenant no longer exists", 403);
+
+    let user = CloudflareUserRepository::new(env)
+        .find_by_id(user_id).await
+        .map_err(|_| unavailable())?
+        .ok_or_else(gone)?;
+    let tenant = CloudflareTenantRepository::new(env)
+        .get(&user.tenant_id).await
+        .map_err(|_| unavailable())?
+        .ok_or_else(gone)?;
+    Ok(format!("/admin/t/{}", tenant.slug))
+}
 
 /// Cookie TTL in seconds — 12 hours. Operators should re-login after
 /// this if they want to keep using the browser console.
@@ -187,13 +219,20 @@ pub async fn post_handler<D>(mut req: Request, ctx: RouteContext<D>) -> Result<R
         }
     };
 
+    // A tenant user's token is refused on the operator console, so it is
+    // sent to its own tenant's area instead.
+    let location = match landing_path(&principal, &ctx.env).await {
+        Ok(l)     => l,
+        Err(resp) => return Ok(resp),
+    };
+
     // This IS the login event — touch last_used_at now, not on the GET.
     let now = OffsetDateTime::now_utc().unix_timestamp();
     let _ = resolver.touch_last_used(&principal.id, now).await;
 
     let cookie = admin_cookie_header(&token, ADMIN_COOKIE_TTL_SECS);
     let mut resp = Response::empty()?.with_status(303);
-    resp.headers_mut().set("location",     "/admin/console").ok();
+    resp.headers_mut().set("location",     &location).ok();
     resp.headers_mut().set("set-cookie",   &cookie).ok();
     resp.headers_mut().set("cache-control", "no-store").ok();
     Ok(resp)

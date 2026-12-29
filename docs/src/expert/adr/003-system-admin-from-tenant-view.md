@@ -7,10 +7,8 @@ tenant-admin; the two surfaces never interleave.
 **Rejected**: In-page "switch to operator mode" affordance with
 re-authentication.
 
-> **Since then (2026-12-29).** The refusal of user-bound tokens on operator
-> routes, called an implementation detail here, has not been built. See
-> [Known limitations](../../known-limitations.md#tenants-and-users). The
-> audit marker in use is `via=tenant-admin`.
+> **Since then.** Operator routes refuse user-bound tokens with `403`
+> (0.112.0). The audit marker in use is `via=tenant-admin`.
 
 ## Context
 

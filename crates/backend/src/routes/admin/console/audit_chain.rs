@@ -184,7 +184,7 @@ pub async fn page_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response
 }
 
 pub async fn verify_now<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_system_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };

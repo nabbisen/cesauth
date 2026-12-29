@@ -82,7 +82,7 @@ pub async fn list<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
 pub async fn list_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     let _admin = match crate::routes::admin::operator_json_api::resolve_admin(&req, &ctx).await? {
         Ok(a)  => a,
-        Err(_) => return Response::error("Unauthorized", 401),
+        Err(r) => return Ok(r),
     };
     crate::routes::admin::operator_json_api::csrf_json()
 }
@@ -93,13 +93,13 @@ pub async fn list_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response
 
 pub async fn new_form<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     // RFC 145 cycle 1: server-rendered, like the POST failure path already
-    // is. Same resolution as `create` below — `auth::resolve_or_respond`,
+    // is. Same resolution as `create` below — `auth::resolve_system_admin`,
     // not the shell helper's discarded `resolve_admin` result — but no
     // *additional* role gate: `shell` required only a valid admin bearer,
     // and this GET must keep exactly that privilege level (§8 R3). The
     // narrower `ManageAdminTokens` check stays on the POST, where it
     // already was.
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_system_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -117,7 +117,7 @@ pub async fn new_form<D>(req: Request, ctx: RouteContext<D>) -> Result<Response>
 // -------------------------------------------------------------------------
 
 pub async fn create<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_system_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -216,7 +216,7 @@ pub async fn create<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
 
 pub async fn disable<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     // RFC 152 half C, class B: JSON-only, bearer-header-only — see
-    // `auth::resolve_from_request_header_only`'s doc for why. The
+    // `auth::resolve_system_admin_header_only`'s doc for why. The
     // HTML-redirect branch below is unreachable from a browser as of
     // this change (browsers never attach an Authorization header on
     // their own); it was already unreachable in practice before this —
@@ -224,7 +224,7 @@ pub async fn disable<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> 
     // `ConsoleTokens`) sends to a path with no `:id` and has no submit
     // button, which RFC 152 half C's own measurement names as a
     // placeholder, not a real caller.
-    let principal = match auth::resolve_or_respond_header_only(&req, &ctx.env).await? {
+    let principal = match auth::resolve_system_admin_header_only(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };

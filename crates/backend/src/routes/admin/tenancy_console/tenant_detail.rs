@@ -36,7 +36,7 @@ pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
 pub async fn page_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     let _admin = match crate::routes::admin::operator_json_api::resolve_admin(&req, &ctx).await? {
         Ok(a)  => a,
-        Err(_) => return Response::error("Unauthorized", 401),
+        Err(r) => return Ok(r),
     };
     crate::routes::admin::operator_json_api::csrf_json()
 }
@@ -46,7 +46,7 @@ pub async fn page_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response
 // -------------------------------------------------------------------------
 
 pub async fn suspend<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match crate::routes::admin::auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match crate::routes::admin::auth::resolve_system_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -87,7 +87,7 @@ pub async fn suspend<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> 
 // -------------------------------------------------------------------------
 
 pub async fn restore<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match crate::routes::admin::auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match crate::routes::admin::auth::resolve_system_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };

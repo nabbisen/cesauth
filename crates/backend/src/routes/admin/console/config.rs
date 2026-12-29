@@ -82,8 +82,8 @@ impl ChangeBody {
 
 pub async fn preview<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
     // RFC 152 half C, class B: JSON-only, bearer-header-only — see
-    // `auth::resolve_from_request_header_only`'s doc for why.
-    let principal = match auth::resolve_or_respond_header_only(&req, &ctx.env).await? {
+    // `auth::resolve_system_admin_header_only`'s doc for why.
+    let principal = match auth::resolve_system_admin_header_only(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -131,8 +131,8 @@ struct ApplyBody {
 
 pub async fn apply<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
     // RFC 152 half C, class B: JSON-only, bearer-header-only — see
-    // `auth::resolve_from_request_header_only`'s doc for why.
-    let principal = match auth::resolve_or_respond_header_only(&req, &ctx.env).await? {
+    // `auth::resolve_system_admin_header_only`'s doc for why.
+    let principal = match auth::resolve_system_admin_header_only(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -192,12 +192,12 @@ pub async fn apply<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response
 pub async fn edit_form<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     // RFC 145 cycle 1: server-rendered, the same template `edit_submit`'s
     // preview-failure branch already renders. Resolution matches that
-    // handler's own (`auth::resolve_or_respond`), but — same as
+    // handler's own (`auth::resolve_system_admin`), but — same as
     // `tokens::new_form` — no *additional* role gate beyond what `shell`
     // required: `shell` admitted any valid admin bearer, and this GET must
     // keep that privilege level (§8 R3). `EditBucketSafety` stays on the
     // POST that actually changes something.
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_system_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };
@@ -238,7 +238,7 @@ fn form_bool(form: &HashMap<String, String>, key: &str) -> bool {
 }
 
 pub async fn edit_submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let principal = match auth::resolve_or_respond(&req, &ctx.env).await? {
+    let principal = match auth::resolve_system_admin(&req, &ctx.env).await? {
         Ok(p)  => p,
         Err(r) => return Ok(r),
     };

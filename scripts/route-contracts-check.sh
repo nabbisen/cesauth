@@ -869,11 +869,10 @@ E4_EXEMPT=""
 # req/env by reference" is the mechanical tell in every case, which is
 # exactly what keeps it out of (A)/(B):
 #
-#   admin/auth.rs::{resolve_from_request,resolve_or_respond,
-#     resolve_from_request_header_only,resolve_or_respond_header_only}
-#     -- principal resolution called BY admin handlers, not registered
-#     itself (the header-only pair, RFC 152 half C, is the class-B
-#     counterpart of the first two: same shape, no cookie fallback).
+#   admin/auth.rs::{resolve_system_admin,resolve_system_admin_header_only,
+#     resolve_any_admin} -- principal resolution called BY admin handlers,
+#     not registered itself (the header-only one, RFC 152 half C, takes no
+#     cookie).
 #   admin/operator_json_api.rs::{resolve_admin,shell} -- the operator-
 #     console shell/resolve pair E3's own wrapper resolution already
 #     names one level down from this list.
@@ -898,10 +897,9 @@ E4_EXEMPT=""
 #     extracted from their handlers (RFC 150); `decide_verify_get` is the
 #     one NONCE's own `nonce_set_via_known_wrapper` already names as a
 #     one-level wrapper target.
-NAMED_NON_HANDLERS="crates/backend/src/routes/admin/auth.rs::resolve_from_request
-crates/backend/src/routes/admin/auth.rs::resolve_or_respond
-crates/backend/src/routes/admin/auth.rs::resolve_from_request_header_only
-crates/backend/src/routes/admin/auth.rs::resolve_or_respond_header_only
+NAMED_NON_HANDLERS="crates/backend/src/routes/admin/auth.rs::resolve_system_admin
+crates/backend/src/routes/admin/auth.rs::resolve_system_admin_header_only
+crates/backend/src/routes/admin/auth.rs::resolve_any_admin
 crates/backend/src/routes/admin/operator_json_api.rs::resolve_admin
 crates/backend/src/routes/admin/operator_json_api.rs::shell
 crates/backend/src/routes/admin/tenancy_console/forms/common.rs::require_manage
@@ -1426,7 +1424,7 @@ e6_mechanism_check() {
 }
 
 # `N/A (bearer)`'s default check requires the SHARED header-only
-# resolver (resolve_from_request_header_only/resolve_or_respond_header_only).
+# resolver (resolve_system_admin_header_only).
 # RFC 152 half C cycle 2 found one route genuinely header-only by a
 # DIFFERENT, independent mechanism: `routes::oidc::userinfo_handler`
 # (OIDC Core §5.3's UserInfo endpoint) reads only the `Authorization`
@@ -1455,7 +1453,7 @@ e6_bearer_alt_check() {
 # **RFC 152 half C's own finding, exempted rather than fixed here.**
 # `N/A (bearer)` on these 18 rows is NOT true today: `legacy.rs`'s two
 # handlers and every `/api/v1/*` route (all 16, through the single
-# `api_v1::auth::require` they share) resolve via `auth::resolve_or_respond`
+# `api_v1::auth::require` they share) resolve via `auth::resolve_system_admin`
 # -- header OR the `__Host-cesauth_admin` cookie -- not the header-only
 # resolver the cell's claim requires. Measured while generalising E6
 # (2026-10-31); not fixed here. Flipping 17 routes from accepting a
@@ -1475,7 +1473,7 @@ e6_bearer_alt_check() {
 # defect. Both handlers (`api_v1::tenants::update`,
 # `api_v1::organizations::update`) open with
 # `require(AdminAction::ManageTenancy, ...)`, and `api_v1::auth::require`
-# resolves through `admin_auth::resolve_or_respond` -- header OR the
+# resolves through `admin_auth::resolve_system_admin` -- header OR the
 # `__Host-cesauth_admin` cookie -- which is character-for-character the
 # condition the 18 entries above are listed for, and their
 # `route-contracts.md` rows claim `N/A (bearer)` exactly as their POST and
@@ -1757,7 +1755,7 @@ e6_field_name_for() {
 # deliberately did not say which, or what it meant, wanting a real
 # reading rather than a confirmed guess). Read `accept_submit`
 # (routes/invitations.rs): it authenticates nothing -- no
-# `auth::resolve_or_respond`, no cookie read at all -- and RFC 153 §3's
+# admin resolver, no cookie read at all -- and RFC 153 §3's
 # own design is that nothing is accepted or written on this POST ("the
 # invitation stays pending"); completion happens later, elsewhere, once
 # a real magic-link verification succeeds. CSRF's danger model needs an
@@ -1903,7 +1901,7 @@ while IFS=$'\t' read -r method path csrf_cell; do
         fi
         ;;
       bearer)
-        bearer_pattern='resolve_from_request_header_only\(|resolve_or_respond_header_only\('
+        bearer_pattern='resolve_system_admin_header_only\('
         bearer_alt=$(e6_bearer_alt_check "$qualified")
         [ -n "$bearer_alt" ] && bearer_pattern="${bearer_pattern}|${bearer_alt}"
         grep -qE "$bearer_pattern" <<< "$body" \
