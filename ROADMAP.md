@@ -26,7 +26,7 @@ Version numbers after the next release are a plan, not a promise.
 | Release | Level | Content |
 |---|---|---|
 | 0.112.0 | minor | **Signing in works everywhere.** First sign-in through an application, the mail form, `/userinfo`, `/introspect`, and key problems that end in a 500. See [Known limitations](docs/src/known-limitations.md#signing-in). |
-| 0.112.0 | minor | **Admin tokens stay within their permissions.** A tenant administrator's token is limited to its tenant, and every changing route checks a permission. A test covers all routes. |
+| 0.112.0 | minor | **Admin tokens stay within their permissions.** A tenant administrator's token is limited to its tenant. A test covers all routes. |
 | 0.112.0 | minor | **Migration 0020 is safe for a database with passkeys.** Until then, operators [change one statement by hand](docs/src/deployment/migration-procedures.md#migration-0020-fails-if-you-have-passkeys). |
 | 0.113.0 | minor | **Finish the tenancy console.** Slice 2: tenant detail, with `ViewTenancy` checked on the read routes and the design decisions written into a tracked document. Slice 3: the overview counters. |
 | after 0.113.0 | minor | **Ending access really ends it.** Deleting a user, suspending a tenant and retiring a key take effect at once; `allowed_scopes` and the session limits are enforced. See [Known limitations](docs/src/known-limitations.md). |

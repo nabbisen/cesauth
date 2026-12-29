@@ -7,15 +7,12 @@
 > precision in authentication and authorization.
 
 ![Status](https://img.shields.io/badge/status-unstable-red)
-[![crates.io](https://img.shields.io/crates/v/cesauth?label=rust)](https://crates.io/crates/cesauth)
-[![Documentation](https://docs.rs/cesauth/badge.svg?version=latest)](https://docs.rs/cesauth)
-[![Dependency Status](https://deps.rs/crate/cesauth/latest/status.svg)](https://deps.rs/crate/cesauth)
+[![Version](https://img.shields.io/github/v/tag/nabbisen/cesauth?sort=semver&label=version)](https://github.com/nabbisen/cesauth/blob/main/CHANGELOG.md)
 [![License](https://img.shields.io/github/license/nabbisen/cesauth)](https://github.com/nabbisen/cesauth/blob/main/LICENSE)
 
-> The three badges above point at a **`0.0.0` name reservation**, not a
-> published library — none of this workspace's seven crates are published
-> (`publish = false`). See [Publishing to
-> crates.io](docs/src/expert/releasing.md#publishing-to-cratesio).
+cesauth is a server that you deploy from this repository. It is not a library:
+the `cesauth` crate on crates.io is an empty placeholder
+([why](docs/src/expert/releasing.md#publishing-to-cratesio)).
 
 cesauth signs users in with passkeys or mailed codes, and tells your
 applications who they are through OpenID Connect. There are no passwords.

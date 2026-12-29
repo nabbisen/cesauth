@@ -109,6 +109,7 @@ plans when, and the owner authorizes it. These conditions apply:
 |---|---|
 | Someone outside this repository needs it | Not met; this one decides |
 | Its public types no longer change freely between minor versions | Not met; the README and the changelog say that they do |
+| The known defects in this crate are fixed ([Known limitations](../known-limitations.md)) | Not met |
 | Its description makes clear that it is a library and not the server | To do when publishing |
 | All uses of `cesauth_core` are renamed, as a change of its own | Mechanical, but large |
 
