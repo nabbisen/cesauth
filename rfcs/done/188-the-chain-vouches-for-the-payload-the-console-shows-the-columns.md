@@ -1,6 +1,8 @@
 # RFC 188 — The chain vouches for the payload; the console shows the columns
 
-**Status**: **Accepted** by the owner, 2026-11-17. **Not yet dispatched** —
+**Status.** Implemented (v0.108.0, v0.109.0). **Evidence: `observed`** on 2026-12-29 against a local Worker at 0.111.0: after one column of one row was changed, the check named the row and the column while the chain stayed valid.
+
+**Status until then.** **Accepted** by the owner, 2026-11-17. **Not yet dispatched** —
 `0.107.0` is in flight (RFC 111's formatter conformance and RFC 028's CHANGELOG
 budget), and this project does not dispatch the next release while a cut is
 pending. §6's three open questions are **resolved by that acceptance to the

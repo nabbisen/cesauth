@@ -1,5 +1,8 @@
 # RFC 112 — Worker auth macro batch migration
 
+**Status on 2026-12-29.** Proposed. The obstacle described below is gone: the toolchain is pinned, and
+CI compiles the Worker on every push.
+
 **Status**: Proposed (v0.69.0 scheduling blocked — see "Implementation environment" below)  
 **Tier**: P2  
 **Size**: Medium  

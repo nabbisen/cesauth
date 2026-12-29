@@ -161,7 +161,7 @@ the fact that a later walk came back clean and was refused.
 ### F-7: chain verification does not cover the indexed columns the console displays
 
 **Severity**: Medium · **Disposition: closed by `0.108.0` Phase 1**
-(`rfcs/accepted/188-the-chain-vouches-for-the-payload-the-console-shows-the-columns.md`,
+(`rfcs/done/188-the-chain-vouches-for-the-payload-the-console-shows-the-columns.md`,
 accepted by the owner 2026-11-17). `walk_and_verify` now parses each
 row's payload and compares all seven cross-checkable columns against
 it; a divergence is reported (count + the first 50 rows/columns,

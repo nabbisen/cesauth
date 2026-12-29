@@ -1,6 +1,8 @@
 # RFC 174 — Applying a log level writes an audit event for something that cannot happen
 
-**Status.** **Accepted** 2026-11-03 by the owner (*"RFC 174 is accepted."*).
+**Status.** Implemented (v0.92.2, v0.92.3); §3 was decided as (b), the routes were removed. **Evidence: `reviewed`.**
+
+**Status until then.** **Accepted** 2026-11-03 by the owner (*"RFC 174 is accepted."*).
 Proposed the same day by the architect, found reviewing RFC 173 by sweeping the
 class that RFC's own fix belonged to.
 
@@ -38,9 +40,9 @@ binding in RFC 173's cycle; sweeping for the rest of that class found this one.
 **One fixed binding is not the fixed class.**
 **Relates to.** [RFC 173](173-the-session-index-audit-has-never-read-a-row.md)
 (the sibling instance, and the cycle that exposed the family),
-[RFC 161](161-six-operator-pages-promise-data-and-render-none.md)
+[RFC 161](../accepted/161-six-operator-pages-promise-data-and-render-none.md)
 (operator surfaces that promise and do not deliver),
-[RFC 171](171-the-arm-is-written-and-the-error-is-never-produced.md)
+[RFC 171](../accepted/171-the-arm-is-written-and-the-error-is-never-produced.md)
 (a success nothing earns).
 
 **On 1.0:** not declared, not scoped, not dated.

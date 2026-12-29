@@ -1,6 +1,8 @@
 # RFC 176 — The UI is measurably hard for older eyes, and the a11y gate cannot see it
 
-**Status.** **Accepted** 2026-11-04 by the owner (*"RFC 176 is Accepted."*).
+**Status on 2026-12-29.** Accepted. **§6.1, the colours, has shipped** (v0.92.6). **Open:** §6.2 and §6.3, text sizes and control heights.
+
+**Status until then.** **Accepted** 2026-11-04 by the owner (*"RFC 176 is Accepted."*).
 Proposed the same day by the architect, answering the owner's question about
 layout, typography and colour for older users.
 

@@ -1,6 +1,8 @@
 # RFC 175 — Disabling an admin token reports success without checking, and audits it
 
-**Status.** **Accepted** 2026-11-04, dispatched immediately. Proposed the
+**Status.** Implemented (v0.92.4, v0.92.5). **Evidence: `exercised`** for the class: check E7 in `scripts/route-contracts-check.sh`.
+
+**Status until then.** **Accepted** 2026-11-04, dispatched immediately. Proposed the
 same day by the architect, from RFC 171 §3 Q1's census.
 **Tier.** **P2 — downgraded from P1 on 2026-11-04 by the architect, who wrote
 the P1 and got its reachability wrong.** §2.1 has the probe.
@@ -20,7 +22,7 @@ migration, no schema change, no caller change** — the handler's
 RFC never examined**, which is the census earning its cost on first use.
 **Relates to.** [RFC 171](../accepted/171-the-arm-is-written-and-the-error-is-never-produced.md)
 (this is its worked shape, reproduced independently),
-[RFC 174](../accepted/174-applying-a-log-level-writes-an-audit-event-for-nothing.md)
+[RFC 174](../done/174-applying-a-log-level-writes-an-audit-event-for-nothing.md)
 (the same false-ledger shape, there unreachable, here reachable),
 [RFC 160](../done/160-every-constraint-failure-is-a-conflict.md) (§3's sibling
 defect is its unadopted classifier again).

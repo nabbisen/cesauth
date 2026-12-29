@@ -1,6 +1,6 @@
 # Developer Handoff — RFC 174(b) follow-up: delete the preview cluster
 
-**Governing RFC.** [`rfcs/accepted/174-applying-a-log-level-writes-an-audit-event-for-nothing.md`](../../accepted/174-applying-a-log-level-writes-an-audit-event-for-nothing.md)
+**Governing RFC.** [`rfcs/done/174-applying-a-log-level-writes-an-audit-event-for-nothing.md`](../../done/174-applying-a-log-level-writes-an-audit-event-for-nothing.md)
 **Review.** `.git-exclude/reviewed/174-review.md` — **§4 is this cycle's whole
 reason, and it reverses `removal-handoff.md` §2.**
 **Builds on.** `abf1020` on `main`.

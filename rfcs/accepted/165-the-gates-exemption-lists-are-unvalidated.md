@@ -1,5 +1,7 @@
 # RFC 165 — The gate's exemption lists are unvalidated, and the longest one need not exist
 
+**Status on 2026-12-29.** Accepted. **§3 has shipped** (v0.91.2). **Open and not scheduled:** §4, making the longest exemption list shorter.
+
 **§3 SHIPPED in 0.91.2** — all four lists (`E3_EXEMPT`, `GATE_42_EXEMPT`,
 `NONCE_EXEMPT`, `E4_EXEMPT`) are staleness-checked, each with its own coverage
 line. **The question this RFC was written to ask is answered: none of them is
@@ -20,7 +22,7 @@ during an editing session being the obvious candidate) rather than the logic.
 the coverage line alone cannot distinguish a resolution miss from a
 classification miss. If it recurs, that capture is the whole ask.
 
-**Status.** **Accepted** 2026-10-30. **§3 — patch**: staleness checks for the
+**Status until then.** **Accepted** 2026-10-30. **§3 — patch**: staleness checks for the
 four unchecked lists, additive, no behaviour change to any passing gate.
 **Fourth in the queue**, behind RFC 162, RFC 161 §9(a) and RFC 164; not
 dispatched. Patch number assigned at dispatch. **§4's reduction is release-unassigned** — it is a separate

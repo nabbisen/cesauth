@@ -193,7 +193,7 @@ condition that let the gap persist unnoticed for months.
 ### Changed — the CHANGELOG archive rule, and a correction to its record
 
 **0.89 archived** (six entries, 25,206 B) to
-[`CHANGELOG-0.89-to-0.89.md`](docs/changelog-archive/CHANGELOG-0.89-to-0.89.md),
+[`CHANGELOG-0.89-to-0.89.md`](CHANGELOG-0.89-to-0.89.md),
 taking this file from 81,024 B to **55,818 B**. The split now runs **down to a
 floor** instead of just under the ceiling, so it buys several cuts of headroom
 rather than firing every release.

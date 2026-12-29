@@ -1,6 +1,8 @@
 # RFC 164 — The link sweep RFC 000 mandates is unenforced, and nine links rotted
 
-**Status.** **Accepted** 2026-10-30. **Patch** — a gate section and a link
+**Status.** Implemented (v0.91.2). **Evidence: `exercised`**: the link sweep runs in `scripts/drift-scan.sh` on every push.
+
+**Status until then.** **Accepted** 2026-10-30. **Patch** — a gate section and a link
 repair, no capability added. **Third in the queue**, behind RFC 162 and
 RFC 161 §9(a); not dispatched. Patch number assigned at dispatch.
 **§4's fork is decided at dispatch, not here**: the recommendation is to
@@ -137,7 +139,7 @@ is not scheduled (RFC 028 §Outstanding — there is no script, and the conventi
 is summary-plus-link rather than a verbatim move). So a ROADMAP check added now
 fails the build immediately. **Add the CHANGELOG check live, and the ROADMAP
 check behind a named, dated entry that says it is waiting on that repair** — and
-after [RFC 165](./165-the-gates-exemption-lists-are-unvalidated.md) §3, that
+after [RFC 165](../accepted/165-the-gates-exemption-lists-are-unvalidated.md) §3, that
 entry is itself subject to staleness checking, which is the right outcome: it
 cannot be forgotten.
 

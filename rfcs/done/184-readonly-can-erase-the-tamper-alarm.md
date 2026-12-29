@@ -1,6 +1,8 @@
 # RFC 184 — A ReadOnly admin can erase the audit chain's tamper alarm, and nothing records that they did
 
-**Status**: Proposed, 2026-11-11. Needs the owner's authorization.
+**Status.** Implemented (v0.98.0). **Evidence: `observed`** on 2026-12-29 against a local Worker at 0.111.0: a clean run does not clear an alarm that nobody acknowledged. Host tests cover the same rule.
+
+**Status until then.** Proposed, 2026-11-11. Needs the owner's authorization.
 **Asked**: *"whether `POST .../audit/chain/verify` should write an audit record
 at all — review it carefully by yourself with my fundamental philosophy."*
 **Answer**: yes, it must. But auditing it is the smallest of three findings, and

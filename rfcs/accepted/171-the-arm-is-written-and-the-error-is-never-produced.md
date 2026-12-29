@@ -1,6 +1,8 @@
 # RFC 171 — The arm is written, and the error is never produced
 
-**Status.** **Accepted** 2026-11-03 by the owner (*"RFC 171 is accepted."*).
+**Status on 2026-12-29.** Accepted. **Q1 has shipped** as check E7 (v0.92.5). **Open:** Q2, comparing the in-memory adapter with D1.
+
+**Status until then.** **Accepted** 2026-11-03 by the owner (*"RFC 171 is accepted."*).
 Proposed the same day by the architect, reviewing the dev team's RFC 141
 cycle 2b stop.
 
@@ -29,7 +31,7 @@ nothing new, and a check that cannot run without the CI capability RFC 170
 builds.
 **Touches.** `scripts/`, `docs/src/expert/contributing.md`, and — for the second
 half only — `.github/workflows/`. No product code: the product fix is cycle 2b's.
-**Depends on.** [RFC 170](170-no-gate-can-drive-a-credentialed-flow.md)
+**Depends on.** [RFC 170](../done/170-no-gate-can-drive-a-credentialed-flow.md)
 for the second half. §4 says why, and why that is not an excuse to ship the
 first half alone.
 **Found by.** The architect, 2026-11-03, reviewing the dev team's RFC 141

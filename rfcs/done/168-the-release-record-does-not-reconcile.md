@@ -1,6 +1,8 @@
 # RFC 168 — The release rules are written and unenforced
 
-**Status.** **Accepted** 2026-10-31. **Patch.** **Its three checks are still
+**Status.** Implemented (v0.91.2, v0.94.0). **Evidence: `exercised`**: the three checks run in `scripts/drift-scan.sh` on every push. RFC 181 replaced §4.2.
+
+**Status until then.** **Accepted** 2026-10-31. **Patch.** **Its three checks are still
 unbuilt as of `0.92.7` (2026-11-07), and §Enforcement note records what that
 cost: two misleveled releases in the 0.92.x run, an unwritten minor trigger the
 project has applied in both directions within four days, and §4.2's own ruling

@@ -1,6 +1,8 @@
 # RFC 185 — Multilanguage is required, and the CSR app has no locale input at all
 
-**Status**: **Accepted** by the owner, 2026-11-11. **Amended 2026-11-11** while scoping the
+**Status on 2026-12-29.** Accepted. **The language negotiation, the gate and the thirteen operator screens have shipped** (v0.99.0 to v0.106.0). **Open:** the server-rendered pages.
+
+**Status until then.** **Accepted** by the owner, 2026-11-11. **Amended 2026-11-11** while scoping the
 dispatch — four measurements in this RFC were wrong and §5.1's proposal was partly unsafe.
 Each amendment is marked inline where the wrong claim sits and listed in **§8**; the original
 wording is kept, struck through or quoted, so the correction is visible rather than silent.

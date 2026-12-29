@@ -1,6 +1,8 @@
 # RFC 131 — Mockup adoption strategy
 
-**Status.** Accepted — approved by the owner 2026-09-05. R0's spike is the
+**Status on 2026-12-29.** Accepted. **R0, R2a, R2b, R4 (audit slices 1 and 2) and R5 have shipped** (v0.82.0 to v0.106.0). **Open:** slices 3 to 6 of §0 (safety, alerts, cost, config) and R3, the shared page frame.
+
+**Status until then.** Accepted — approved by the owner 2026-09-05. R0's spike is the
 first work item.
 **Tier.** P1 · Category B — a strategy RFC. It decides *how* adoption happens
 and spawns the implementation RFCs; it is not itself a unit of work.

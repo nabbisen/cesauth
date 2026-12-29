@@ -1,6 +1,8 @@
 # RFC 163 — Two route extractors, two blind spots: the duplicate-route guard covers 105 of 193
 
-**Status.** **Accepted** 2026-10-30. **Patch** — a test that covers 105 of 193
+**Status on 2026-12-29.** Accepted. **Open.** Not started.
+
+**Status until then.** **Accepted** 2026-10-30. **Patch** — a test that covers 105 of 193
 and a non-zero assertion, no capability added. **Fifth in the queue**, behind
 RFC 162, RFC 161 §9(a), RFC 164 and RFC 165 §3; not dispatched. Patch number
 assigned at dispatch. **§4's fork is decided at dispatch**: the recommendation is **1 now,

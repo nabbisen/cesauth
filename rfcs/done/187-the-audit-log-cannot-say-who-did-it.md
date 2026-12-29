@@ -1,6 +1,8 @@
 # RFC 187 — The audit log records what happened and, where it matters most, not who did it
 
-**Status**: **Accepted** by the owner, 2026-11-12. Not yet dispatched — RFC 185
+**Status.** Implemented (v0.103.0). **Evidence: `observed`** on 2026-12-29 against a local Worker at 0.111.0: creating a user records the operator as `actor` and the user as `subject`.
+
+**Status until then.** **Accepted** by the owner, 2026-11-12. Not yet dispatched — RFC 185
 §5.3 screen 2 (`0.102.0`) is in flight, and this project does not dispatch the
 next release while a cut is pending. §6's two open items are resolved below by
 that acceptance, and both are still reversible: nothing is built.

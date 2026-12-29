@@ -1,6 +1,8 @@
 # RFC 180 — R2b is forty-seven keys, not a catalog merge, and it stopped being blocked on 2026-09-24
 
-**Status.** **Accepted 2026-11-07** — the owner's reply was *"RFC 179 and 180
+**Status.** Implemented (v0.93.0). **Evidence: `reviewed`.** The components are not used by a screen yet.
+
+**Status until then.** **Accepted 2026-11-07** — the owner's reply was *"RFC 179 and 180
 are accepted."* **Dispatched 2026-11-07**, once `0.92.7`
 was tagged — held until then deliberately, because it is a **minor** and letting
 its code reach `main` before RFC 179's patch was cut would have forced that cut

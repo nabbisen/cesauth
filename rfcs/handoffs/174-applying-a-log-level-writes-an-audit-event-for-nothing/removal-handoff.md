@@ -1,6 +1,6 @@
 # Developer Handoff — RFC 174 (b): remove the log-level apply flow
 
-**Governing RFC.** [`rfcs/accepted/174-applying-a-log-level-writes-an-audit-event-for-nothing.md`](../../accepted/174-applying-a-log-level-writes-an-audit-event-for-nothing.md)
+**Governing RFC.** [`rfcs/done/174-applying-a-log-level-writes-an-audit-event-for-nothing.md`](../../done/174-applying-a-log-level-writes-an-audit-event-for-nothing.md)
 — **read §0 first.** It corrects the RFC's own §1 with a live probe and records
 the owner's decision: **§3(b), remove the action and document the log level as
 deploy-time only.**

@@ -1,6 +1,8 @@
 # RFC 170 — No gate can drive a credentialed flow, and two findings are stuck behind that
 
-**Status.** **Accepted** 2026-11-01 by the owner (*"RFC 170 is accepted."*).
+**Status.** Implemented (v0.92.2). **Evidence: `exercised`**: `.github/workflows/credentialed-flows.yml` runs on every push.
+
+**Status until then.** **Accepted** 2026-11-01 by the owner (*"RFC 170 is accepted."*).
 Proposed the same day by the architect, while scoping 0.92.
 **Scheduled: patch, after 0.92.0**, with **RFC 147's sweep refactor as its
 remainder** (§5 — the two are the cheap half and the half that cannot be
@@ -61,7 +63,7 @@ stale and correctly did not recompute it unasked.
 `/__scheduled` surfaced an unrelated error in the same cron pass:
 `session_index_audit` has never read a row since 2026-05-06 and its failure path
 returns `Ok`, so the operator-facing cron status has recorded success daily.
-[RFC 173](../accepted/173-the-session-index-audit-has-never-read-a-row.md),
+[RFC 173](../done/173-the-session-index-audit-has-never-read-a-row.md),
 **P1** — and **it is this job's third assertion**, which §7's scope fence said
 would arrive only when a third finding needed one and said that finding's own
 RFC must say so.

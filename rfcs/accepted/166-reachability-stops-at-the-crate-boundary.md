@@ -1,6 +1,8 @@
 # RFC 166 — Reachability stops at the crate boundary
 
-**Status.** **Accepted** 2026-10-31. **§3's census is a stage, not a release**,
+**Status on 2026-12-29.** Accepted. **Open.** The count of §3 comes first.
+
+**Status until then.** **Accepted** 2026-10-31. **§3's census is a stage, not a release**,
 and its number decides the check's shape, so it runs first and on its own.
 **Queued after RFC 165 §3**, which lands the staleness discipline the census's
 own allowlist will need. The check itself is a **patch**.

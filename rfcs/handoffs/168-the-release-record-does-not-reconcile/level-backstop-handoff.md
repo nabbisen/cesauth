@@ -1,7 +1,7 @@
 # RFC 168 §3.2 — the level backstop, plus the URL-set diff the RFC does not specify
 
-**Governing RFC.** [`rfcs/accepted/168-the-release-record-does-not-reconcile.md`](../../accepted/168-the-release-record-does-not-reconcile.md)
-§3.2, as amended by [RFC 181](../../accepted/181-minor-is-the-default-release-level.md)
+**Governing RFC.** [`rfcs/done/168-the-release-record-does-not-reconcile.md`](../../done/168-the-release-record-does-not-reconcile.md)
+§3.2, as amended by [RFC 181](../../done/181-minor-is-the-default-release-level.md)
 and its §Enforcement note (2026-11-07).
 
 **Builds on.** `main` at tag **`0.93.0`** (`183e302`).

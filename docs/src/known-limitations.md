@@ -11,7 +11,8 @@ running Worker. "Read" means found in the source code but not exercised.
 
 | What happens | Basis | What you can do |
 |---|---|---|
-| **The email form on the sign-in page is rejected** with `invalid_request`. The page sends no CSRF token, and the server requires one. | Tested | Use passkeys in the browser, or call the magic-link endpoints with JSON, as in [the curl walkthrough](./beginner/first-oidc-flow.md). |
+| **The email form on the sign-in page is rejected** with `invalid_request`. The page sends no CSRF token, and the server requires one. | Tested | Call the magic-link endpoints with JSON, as in [the curl walkthrough](./beginner/first-oidc-flow.md), from a page of your own on the same address. |
+| **There is no page for adding a passkey.** The routes `/webauthn/register/…` work, but nothing in the browser calls them. New users therefore cannot use passkeys. | Read | Build that page yourself, on the same hostname. |
 | **The first sign-in through an application fails** at `/token` with `invalid_grant`. The code returned after a fresh sign-in is encoded once too often. | Tested with a magic link. Passkeys share the code. | It works when the user already has a cesauth session. Send the user to `/authorize` again after the failure, and the second attempt succeeds. |
 | **`/userinfo` does not work.** It answers `401` for every token when the signing key is registered as documented. | Tested | Request the `profile` and `email` scopes and read the claims from the ID token. |
 | **`/introspect` reports every access token as inactive.** Refresh tokens are reported correctly. | Tested | Verify access tokens yourself against `/jwks.json`. |

@@ -1,7 +1,7 @@
 # Developer Handoff — RFC 188 Phase 1, the columns are checked and the console says so
 
 **Target**: `0.108.0`, slice A of two · **Level**: minor
-**RFC**: `rfcs/accepted/188-the-chain-vouches-for-the-payload-the-console-shows-the-columns.md`
+**RFC**: `rfcs/done/188-the-chain-vouches-for-the-payload-the-console-shows-the-columns.md`
 — **accepted** 2026-11-17, amended 2026-11-18 (**Phase 1 = D1–D7**; the
 console line ships with the detection)
 **Closes**: `docs/src/expert/security-review-2026-q4.md` **F-7** (Medium)

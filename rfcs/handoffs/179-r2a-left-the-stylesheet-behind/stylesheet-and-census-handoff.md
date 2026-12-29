@@ -1,6 +1,6 @@
 # RFC 179 — the import R2a left behind, and a census the import cannot satisfy vacuously
 
-**Governing RFC.** [`rfcs/accepted/179-r2a-left-the-stylesheet-behind.md`](../../accepted/179-r2a-left-the-stylesheet-behind.md)
+**Governing RFC.** [`rfcs/done/179-r2a-left-the-stylesheet-behind.md`](../../done/179-r2a-left-the-stylesheet-behind.md)
 — **read §5, §6 and §6.1 before writing any code.** §6.1 is a refinement made
 while writing this handoff and it changes the gate's polarity.
 

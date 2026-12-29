@@ -6030,7 +6030,7 @@ design surface to deserve its own release:
 
 The version numbers shown in those entries were retroactively
 re-aligned with cesauth's
-[versioning policy](../../ROADMAP.md#versioning-policy)
+[versioning policy](../src/expert/releasing.md#version-level)
 (introduced at 0.18.0 / formerly 0.18.0).
 
 Each "minor-shaped" change — new HTTP route surface, new schema

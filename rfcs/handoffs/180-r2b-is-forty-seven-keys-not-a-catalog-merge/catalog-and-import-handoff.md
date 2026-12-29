@@ -1,6 +1,6 @@
 # RFC 180 — finish R2b: ten files, forty-seven keys, and one mechanism to delete
 
-**Governing RFC.** [`rfcs/accepted/180-r2b-is-forty-seven-keys-not-a-catalog-merge.md`](../../accepted/180-r2b-is-forty-seven-keys-not-a-catalog-merge.md)
+**Governing RFC.** [`rfcs/done/180-r2b-is-forty-seven-keys-not-a-catalog-merge.md`](../../done/180-r2b-is-forty-seven-keys-not-a-catalog-merge.md)
 
 **Builds on.** `main` at `5b049b9` — tag **`0.92.7`**. Nothing reverted.
 

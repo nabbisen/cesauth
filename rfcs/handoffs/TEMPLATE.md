@@ -31,8 +31,8 @@ Scope of this document vs. its neighbours:
                     **An empty patch argument is not a patch** — silence means
                     minor, and that is the safe answer by design, so leaving
                     this at minor is never the wrong call. Decided here, not at
-                    the cut. See `docs/src/expert/contributing.md`
-                    §Choosing the version level for both worked examples of
+                    the cut. See `docs/src/expert/releasing.md`
+                    §Version level. Past cases of
                     getting this wrong (0.81.2, and 0.92.x six times in seven).
 **Prepared by.** Architect · **Implemented by.** Mid-capability model
 **Blocked on.** Nothing / <the open item, and who owns it>
@@ -173,8 +173,8 @@ bash scripts/route-contracts-check.sh > .git-exclude/review-request/<name>-evide
 bash scripts/drift-scan.sh            > .git-exclude/review-request/<name>-evidence/drift-scan.log 2>&1
 ```
 
-State the expected result for each. Current baseline: **1,233 passed, 0
-failed**.
+State the expected result for each. Current baseline: **1,797 passed, 0
+failed, 4 ignored** for the first command (2026-12-29).
 
 **New or changed gate → require a fires/does-not-fire pair.** Reintroduce the
 defect, capture red; restore, capture green. A gate that cannot be shown to

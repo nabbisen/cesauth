@@ -1,6 +1,6 @@
 # Developer Handoff — RFC 170: one CI job that can drive a credentialed flow
 
-**Governing RFC.** [`rfcs/accepted/170-no-gate-can-drive-a-credentialed-flow.md`](../../accepted/170-no-gate-can-drive-a-credentialed-flow.md)
+**Governing RFC.** [`rfcs/done/170-no-gate-can-drive-a-credentialed-flow.md`](../../done/170-no-gate-can-drive-a-credentialed-flow.md)
 — **§4 is the specification and §5 is in scope too.** The owner accepted the
 whole RFC, so both halves land: the credentialed job **and** RFC 147's sweep
 refactor.

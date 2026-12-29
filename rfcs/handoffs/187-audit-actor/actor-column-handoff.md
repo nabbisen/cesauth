@@ -1,6 +1,6 @@
 # Developer Handoff — RFC 187, the audit log's actor column
 
-**Governing RFC.** `rfcs/accepted/187-the-audit-log-cannot-say-who-did-it.md` — §6
+**Governing RFC.** `rfcs/done/187-the-audit-log-cannot-say-who-did-it.md` — §6
 records the two items the owner's acceptance resolved (export column **appended**;
 sequenced after screen 2, which has now shipped as `0.102.0`).
 **Target release.** **Minor.** New D1 column, new `core::ports` field, a new

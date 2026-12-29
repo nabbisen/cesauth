@@ -1,5 +1,8 @@
 # RFC 110a — Rate limit summary surface (deferred)
 
+**Status on 2026-12-29.** Proposed. Nothing prevents it any more. The target version and the crate names
+below are old; `crates/worker` is `crates/backend` today.
+
 **Status**: Proposed (deferred — KV-heavy data source, env-blocked verification needed)  
 **Tier**: P2  
 **Size**: Medium  

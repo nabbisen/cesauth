@@ -1,6 +1,6 @@
 # RFC 183 — Verus narrow pilot: one proof obligation on the TOTP truncation
 
-**Governing RFC.** [`rfcs/accepted/183-verus-narrow-pilot.md`](../../accepted/183-verus-narrow-pilot.md)
+**Governing RFC.** [`rfcs/done/183-verus-narrow-pilot.md`](../../done/183-verus-narrow-pilot.md)
 — **read §4 and §5 before writing any code.** §4 is the pilot's real risk; §5 is
 why "reject" is a legitimate result.
 

@@ -1,6 +1,8 @@
 # RFC 161 — Six operator console pages promise data and render none
 
-**Status.** **Accepted** 2026-10-30. **Re-reviewed 2026-10-30 at the owner's
+**Status on 2026-12-29.** Accepted. **§9(a) and the audit half of §9(b) have shipped** (v0.89.4, v0.95.0, v0.97.0). **Open:** the pages for safety, alerts, cost and config, which are slices 3 to 6 of RFC 131 §0.
+
+**Status until then.** **Accepted** 2026-10-30. **Re-reviewed 2026-10-30 at the owner's
 request, against the fundamental philosophy — see §6-§9, which overturn §2's
 premise, §3's cost estimate and this RFC's own tier.** Full review:
 `.git-exclude/reviewed/161-architect-review.md`.

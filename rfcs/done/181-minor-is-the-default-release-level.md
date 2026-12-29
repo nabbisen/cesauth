@@ -1,6 +1,8 @@
 # RFC 181 — Minor is the default release level; patch is the exception that must argue for itself
 
-**Status.** **Accepted 2026-11-07** — the owner's own proposal, in the owner's
+**Status.** Implemented (v0.93.0). The rule is in `docs/src/expert/releasing.md`. **Evidence: `exercised`**: `scripts/drift-scan.sh` rejects a patch that adds a route or a migration.
+
+**Status until then.** **Accepted 2026-11-07** — the owner's own proposal, in the owner's
 words: *"Wouldn't it be possible to just set the default release target to a
 minor version at the time of scheduling or the scope of the next release, and
 apply it in exceptional cases where it corresponds to a patch version or major

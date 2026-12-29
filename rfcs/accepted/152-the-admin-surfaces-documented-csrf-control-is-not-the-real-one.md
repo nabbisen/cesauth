@@ -1,6 +1,8 @@
 # RFC 152 — The admin surfaces' documented CSRF control is not the real one
 
-**Status.** **Accepted** 2026-10-27. **Half A SHIPPED in v0.86.3** (patch —
+**Status on 2026-12-29.** Accepted. **Halves A, B, C and stage 1 of half D have shipped** (v0.86.3, v0.90.0, v0.91.0, v0.92.1). **Open:** 18 routes marked `N/A (bearer)` that also accept the admin cookie, and two that name `SameSite=Strict` as their only protection.
+
+**Status until then.** **Accepted** 2026-10-27. **Half A SHIPPED in v0.86.3** (patch —
 the document made true, the real control pinned). **Half B dispatched
 2026-10-31 as 0.90.0 (minor), in two stages:** stage 1, the missing checks
 (`handoffs/152-the-admin-surfaces-documented-csrf-control-is-not-the-real-one/half-b-stage-1-handoff.md`);
@@ -174,7 +176,7 @@ ever consulted (reads `user_id` from the challenge state `start` wrote, not a
 session cookie)"* — **is the whole defect.** `register_start` takes its subject
 from the request body and authenticates nobody; `register_finish` writes the
 authenticator and issues a session for it.
-[RFC 172](172-passkey-registration-authenticates-nobody.md),
+[RFC 172](../done/172-passkey-registration-authenticates-nobody.md),
 **P0**, exposure zero because nobody has deployed this tree. **The cell is
 correct and the sentence it states is the bug**, which is why stage 1 stands as
 written.

@@ -1,6 +1,8 @@
 # RFC 179 — R2a imported the components and left the stylesheet behind
 
-**Status.** **Accepted 2026-11-07** — the owner's reply was *"RFC 179 and 180
+**Status.** Implemented (v0.92.7). **Evidence: `exercised`**: `e2e/specs/stylesheet-presence.spec.ts`.
+
+**Status until then.** **Accepted 2026-11-07** — the owner's reply was *"RFC 179 and 180
 are accepted."* **Dispatched the same day as a patch**, §4 and §5/§6 in one
 cycle because §4 alone makes the gate vacuous (§5). Proposed 2026-11-07 by the
 architect, after the owner asked

@@ -33,7 +33,11 @@ VERBOSE=0
 [[ "${1:-}" == "--verbose" ]] && VERBOSE=1
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCAN_PATHS=("${REPO_ROOT}/crates" "${REPO_ROOT}/docs" "${REPO_ROOT}/README.md" "${REPO_ROOT}/ROADMAP.md" "${REPO_ROOT}/.github/workflows" "${REPO_ROOT}/package.json")
+SCAN_PATHS=("${REPO_ROOT}/crates" "${REPO_ROOT}/docs" "${REPO_ROOT}/README.md" "${REPO_ROOT}/ROADMAP.md" "${REPO_ROOT}/.github/workflows" "${REPO_ROOT}/package.json" \
+    "${REPO_ROOT}/.github/CONTRIBUTING.md" "${REPO_ROOT}/.github/SECURITY.md" \
+    "${REPO_ROOT}/TERMS_OF_USE.md" "${REPO_ROOT}/DEPENDENCIES.md" \
+    "${REPO_ROOT}/BUNDLE_SIZE_BUDGET.md" "${REPO_ROOT}/verification" \
+    "${REPO_ROOT}/rfcs/README.md" "${REPO_ROOT}/wrangler.toml")
 
 # ---------------------------------------------------------------------------
 # Coverage (RFC 129 D5).
@@ -221,7 +225,7 @@ declare -a PATTERNS=(
     # `run: echo "#" && npx wrangler`, because comment lines must not match. The
     # Makefile and scripts/ are outside SCAN_PATHS, so this rule does not guard
     # them, and nothing else does automatically.
-    "^[^#]*npx wrangler	npx wrangler bypasses the pin when the root install is missing; call node_modules/.bin/wrangler (RFC 138 C1-138)	crates/|docs/|README\.md|ROADMAP\.md|package\.json"
+    "^[^#]*npx wrangler	npx wrangler bypasses the pin when the root install is missing; call node_modules/.bin/wrangler (RFC 138 C1-138)	crates/|docs/|README\.md|ROADMAP\.md|package\.json|DEPENDENCIES\.md"
     # RFC 170: credentialed-flows.yml took the release set from thirteen
     # workflows to fourteen. `grep -n "thirteen" scripts/drift-scan.sh`
     # returned nothing before this entry — the count was unguarded prose,
@@ -235,6 +239,16 @@ declare -a PATTERNS=(
     # docs/changelog-archive/'s "twelve ... instead of thirteen" line does
     # not match this pattern's exact wording either way.
     "thirteen (workflows|names|checks)	RFC 170 moved the release workflow set from thirteen to fourteen; contributing.md's three prose counts must track .github/release-gate-manifest.json's release array, not restate a superseded figure"
+    # 2026-12-29 documentation audit: names that the pages used and that do not
+    # exist. `crates/` is excluded: some code comments still have them, and a
+    # comment is changed together with its code. secrets.md names the two mail
+    # keys on purpose, to say that nothing reads them.
+    "cesauth-prod([^u]|$)	the D1 database is called cesauth	crates/|docs/src/expert/adr/|docs/changelog-archive/"
+    "cesauth-db	the D1 database is called cesauth	crates/|docs/src/expert/adr/|docs/changelog-archive/"
+    "MAGIC_LINK_MAIL_API_KEY|MAILER_API_KEY	no code reads this; see docs/src/deployment/email-delivery.md	crates/|docs/src/expert/adr/|docs/changelog-archive/|deployment/secrets\.md"
+    "SESSION_INDEX_AUDIT_BATCH_LIMIT	no code reads this	crates/|docs/src/expert/adr/|docs/changelog-archive/"
+    "cdn-cgi/handler/scheduled	use wrangler dev --test-scheduled and /__scheduled	crates/|docs/src/expert/adr/|docs/changelog-archive/"
+    "contributing\.md.? *(#|§) *(Cutting|Publishing|Choosing)	releasing has its own page: docs/src/expert/releasing.md	crates/|docs/src/expert/adr/|docs/changelog-archive/"
 )
 
 found=0
@@ -722,6 +736,27 @@ if [[ "$rfcs_link_failed" -eq 1 ]]; then
     exit 1
 fi
 
+# Every RFC has a row in rfcs/README.md. Fourteen were missing on 2026-12-29,
+# and nothing noticed, because a missing row is not a broken link.
+rfc_index_checked=0
+rfc_index_missing=""
+for f in "$RFCS_DIR"/{proposed,accepted,done,archive}/*.md; do
+    [[ -f "$f" ]] || continue
+    rfc_index_checked=$((rfc_index_checked + 1))
+    rfc_rel="./${f#"${RFCS_DIR}/"}"
+    grep -Fq "](${rfc_rel})" "$RFCS_DIR/README.md" || rfc_index_missing="${rfc_index_missing}    ${rfc_rel}\n"
+done
+if [[ "$rfc_index_checked" -eq 0 ]]; then
+    echo "drift-scan: BROKEN -- found no RFC files; the index check scanned nothing." >&2
+    exit 2
+fi
+echo "ℹ️   rfcs/ index: ${rfc_index_checked} RFC file(s), $(printf '%b' "$rfc_index_missing" | grep -c . || true) without a row in rfcs/README.md"
+if [[ -n "$rfc_index_missing" ]]; then
+    echo "❌  Add these to rfcs/README.md:" >&2
+    printf '%b' "$rfc_index_missing" >&2
+    exit 1
+fi
+
 # ---------------------------------------------------------------------------
 # RFC 168 §3.1 — tag <-> CHANGELOG reconciliation, both directions.
 #
@@ -898,12 +933,7 @@ fi
 # a gate disagreeing with its own remedy tool by 1,920 B over a KB/KiB
 # mismatch would be its own defect.
 #
-# ROADMAP.md is NOT gated here (RFC 028 slice B, D2): its own remedy is
-# condensation to summary + link per row, "judgement rather than a shell
-# loop" in RFC 028's own words, and a gate with no mechanical remedy
-# would be red the day it lands. Its size is still printed on its own
-# line below, every run, rather than left in a ROADMAP row nobody
-# re-reads.
+# ROADMAP.md is gated further down, since it was condensed on 2026-12-29.
 # ---------------------------------------------------------------------------
 
 CHANGELOG_BUDGET_BYTES=81920
@@ -917,11 +947,9 @@ echo "ℹ️   changelog budget: CHANGELOG.md is ${changelog_bytes} bytes of" \
 
 roadmap_bytes=$(wc -c < "${REPO_ROOT}/ROADMAP.md")
 roadmap_budget_bytes=$((40 * 1024))
-roadmap_factor=$(python3 -c "print(f'{${roadmap_bytes} / ${roadmap_budget_bytes}:.1f}')" 2>/dev/null || echo "?")
 
-echo "ℹ️   roadmap size (not gated, D2): ROADMAP.md is ${roadmap_bytes} bytes" \
-     "against its own ~${roadmap_budget_bytes}-byte (~40 KB) budget" \
-     "(${roadmap_factor}x over)"
+echo "ℹ️   roadmap budget: ROADMAP.md is ${roadmap_bytes} bytes of" \
+     "${roadmap_budget_bytes} ($((roadmap_bytes * 100 / roadmap_budget_bytes))% of budget)"
 
 # ---------------------------------------------------------------------------
 # 0.111.0 handoff slice 3 -- ROADMAP.md per-row byte ceiling (RFC 028's own
@@ -929,18 +957,13 @@ echo "ℹ️   roadmap size (not gated, D2): ROADMAP.md is ${roadmap_bytes} byte
 #
 # Scans the "Next minor releases" table only -- the header row and the
 # `|---|---|---|` separator are excluded by name below, not silently
-# skipped. Reported, not yet gated: this cut archived both ROADMAP
-# histories (the forced half) but deferred condensing the 67 rows that
-# were already live before the archive split (the slow, judgement-driven
-# half -- known risk, this cut's own handoff), so most of them still
-# exceed 400 B today. Flip this to a hard failure in the same commit that
-# lands the condensing, not before -- a gate that is red on arrival is
-# worse than no gate, the same reason the byte-budget line above stays
-# ungated until the file actually fits it.
+# skipped. A hard failure since 2026-12-29, when the rows were condensed,
+# and so is the total size above. Zero scanned rows also fail: then the
+# heading or the header row changed, and nothing was checked.
 # ---------------------------------------------------------------------------
 
 ROADMAP_ROW_CEILING_BYTES=400
-roadmap_row_table_start=$(grep -n '^### Next minor releases$' "${REPO_ROOT}/ROADMAP.md" | head -1 | cut -d: -f1)
+roadmap_row_table_start=$(grep -n '^### Next minor releases$' "${REPO_ROOT}/ROADMAP.md" | head -1 | cut -d: -f1 || true)
 roadmap_row_checked=0
 roadmap_row_over=""
 if [[ -n "$roadmap_row_table_start" ]]; then
@@ -971,14 +994,25 @@ roadmap_row_over_count=$(printf '%b' "$roadmap_row_over" | grep -c . || true)
 roadmap_total_pipe_rows=$(grep -c '^|' "${REPO_ROOT}/ROADMAP.md")
 roadmap_shipped_pipe_rows=$((roadmap_total_pipe_rows - roadmap_row_checked - 2))
 
-echo "ℹ️   roadmap per-row ceiling (not gated yet, 0.111.0 slice 3 D14): scanned" \
+echo "ℹ️   roadmap per-row ceiling: scanned" \
      "${roadmap_row_checked} table row(s) under ### Next minor releases" \
      "(header/separator excluded) against a ${ROADMAP_ROW_CEILING_BYTES}-byte" \
      "ceiling -- ${roadmap_row_over_count} over; ${roadmap_shipped_pipe_rows}" \
-     "more pipe row(s) under ## Shipped are out of scope for this check" \
+     "more pipe row(s) in other tables are out of scope for this check" \
      "(short one-liners, already the right shape)"
 if [[ "$roadmap_row_over_count" -gt 0 ]]; then
     printf '%b' "$roadmap_row_over" | while IFS= read -r l; do [[ -n "$l" ]] && echo "    line $l"; done
+    echo "❌  ROADMAP.md rows over ${ROADMAP_ROW_CEILING_BYTES} bytes. Summarise, and link to the RFC." >&2
+    exit 1
+fi
+if [[ "$roadmap_row_checked" -eq 0 ]]; then
+    echo "❌  ROADMAP.md: no rows found under '### Next minor releases'; the check scanned nothing." >&2
+    exit 1
+fi
+if [[ "$roadmap_bytes" -gt "$roadmap_budget_bytes" ]]; then
+    echo "❌  ROADMAP.md is ${roadmap_bytes} bytes, over its ${roadmap_budget_bytes}-byte budget." \
+         "Move finished or historical text to docs/changelog-archive/." >&2
+    exit 1
 fi
 
 if [[ "$changelog_bytes" -gt "$CHANGELOG_BUDGET_BYTES" ]]; then

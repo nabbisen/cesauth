@@ -25,6 +25,11 @@ npm ci
 cargo install trunk --version 0.21.14 --locked
 ```
 
+Trunk 0.21.14 does not compile with GCC 16. If the installation ends with an
+error in `libdeflate-sys`, download the finished program from
+[its release page](https://github.com/trunk-rs/trunk/releases/tag/v0.21.14)
+and put it in a directory of your `PATH`.
+
 `rustup` downloads the right Rust version, with its WebAssembly target, when
 you first use `cargo` here.
 

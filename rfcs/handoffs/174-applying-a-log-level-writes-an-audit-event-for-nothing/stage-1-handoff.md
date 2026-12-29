@@ -1,6 +1,6 @@
 # Developer Handoff — RFC 174 stage 1: stop the ledger claiming an action that did not happen
 
-**Governing RFC.** [`rfcs/accepted/174-applying-a-log-level-writes-an-audit-event-for-nothing.md`](../../accepted/174-applying-a-log-level-writes-an-audit-event-for-nothing.md)
+**Governing RFC.** [`rfcs/done/174-applying-a-log-level-writes-an-audit-event-for-nothing.md`](../../done/174-applying-a-log-level-writes-an-audit-event-for-nothing.md)
 — accepted by the owner 2026-11-03. **Read §3 and then read this §1: only one
 part of §3 is dispatched, and it is not the part that chooses the feature.**
 **Review that found it.** `.git-exclude/reviewed/173-review.md` §4

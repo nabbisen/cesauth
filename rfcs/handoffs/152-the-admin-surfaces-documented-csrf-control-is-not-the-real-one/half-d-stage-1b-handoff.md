@@ -112,7 +112,7 @@ handoff and been right.
 
 ## 5. Not in this cycle
 
-**`rfcs/accepted/172-passkey-registration-authenticates-nobody.md` — a P0 your
+**`rfcs/done/172-passkey-registration-authenticates-nobody.md` — a P0 your
 own stage 1 found, accepted by the owner 2026-11-03.** Your justification for
 `register/*`'s cell, *"no ambient credential is ever consulted"*, is the whole
 defect: `POST /webauthn/register/start` takes the account it registers a passkey

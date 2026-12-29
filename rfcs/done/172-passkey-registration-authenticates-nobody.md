@@ -1,6 +1,8 @@
 # RFC 172 — Passkey registration authenticates nobody, and names its own subject
 
-**Status.** **Accepted** 2026-11-03 by the owner (*"RFC 172 is accepted."*).
+**Status.** Implemented (v0.92.1). **Evidence: `observed`** by the dev team and by the architect, with and without a session; see the witness below.
+
+**Status until then.** **Accepted** 2026-11-03 by the owner (*"RFC 172 is accepted."*).
 Proposed the same day by the architect, found reviewing RFC 152 half D stage 1.
 
 **Scheduled: the same held cut as RFC 152 half D** — patch, number assigned at
@@ -35,10 +37,10 @@ cycle recorded *"no ambient credential is ever consulted (reads `user_id` from
 the challenge state `start` wrote, not a session cookie)"* as the justification
 for a CSRF cell, which is correct, and is also the whole defect stated in one
 line.
-**Relates to.** [RFC 152](152-the-admin-surfaces-documented-csrf-control-is-not-the-real-one.md)
-(the cycle that surfaced it), [RFC 166](166-reachability-stops-at-the-crate-boundary.md)
+**Relates to.** [RFC 152](../accepted/152-the-admin-surfaces-documented-csrf-control-is-not-the-real-one.md)
+(the cycle that surfaced it), [RFC 166](../accepted/166-reachability-stops-at-the-crate-boundary.md)
 (these routes have no caller, and that is why nobody looked),
-[RFC 171](171-the-arm-is-written-and-the-error-is-never-produced.md)
+[RFC 171](../accepted/171-the-arm-is-written-and-the-error-is-never-produced.md)
 (the same shape one layer up: a control nothing produces).
 
 **On 1.0:** not declared, not scoped, not dated.

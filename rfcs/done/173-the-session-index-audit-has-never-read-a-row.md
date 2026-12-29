@@ -1,6 +1,8 @@
 # RFC 173 — The session-index audit has never read a row, and reports success daily
 
-**Status.** **Accepted 2026-11-03** and dispatched immediately, ahead of the
+**Status.** Implemented (v0.92.2). **Evidence: `exercised`**: `credentialed-flows.yml` requires the audit to have read at least one row.
+
+**Status until then.** **Accepted 2026-11-03** and dispatched immediately, ahead of the
 rest of the queue. Proposed the same day by the architect.
 
 **The acceptance is not quoted here, unlike RFC 170, 171 and 172, because the
@@ -30,7 +32,7 @@ was waiting for), tests. **No migration, no schema change.**
 `/__scheduled?cron=0+4+*+*+*` printed an unrelated error in the same cron pass,
 and they flagged it rather than fixing it silently. **Everything past that
 sentence is the architect's follow-through.**
-**Relates to.** [RFC 170](../accepted/170-no-gate-can-drive-a-credentialed-flow.md)
+**Relates to.** [RFC 170](../done/170-no-gate-can-drive-a-credentialed-flow.md)
 (the capability that surfaced it on its first run, and whose third assertion
 this is), [RFC 171](../accepted/171-the-arm-is-written-and-the-error-is-never-produced.md)
 (a branch nothing produces; here it is a *success* nothing earns), and

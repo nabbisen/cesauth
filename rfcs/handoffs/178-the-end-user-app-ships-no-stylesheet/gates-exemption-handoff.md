@@ -1,6 +1,6 @@
 # Developer Handoff — RFC 178 §4b: stop the two gates blocking every cut, without stopping them reporting
 
-**Governing RFC.** [`rfcs/accepted/178-the-end-user-app-ships-no-stylesheet.md`](../../accepted/178-the-end-user-app-ships-no-stylesheet.md)
+**Governing RFC.** [`rfcs/done/178-the-end-user-app-ships-no-stylesheet.md`](../../done/178-the-end-user-app-ships-no-stylesheet.md)
 — **read §0 first**, added at review: the finding was already on record in
 RFC 135 §4 and RFC 131, and this RFC's contribution is the gates.
 **Review.** `.git-exclude/reviewed/178-gates-review.md` — **§4 is the decision

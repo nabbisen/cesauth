@@ -380,7 +380,7 @@ delivered; only the thing that would have failed when the policy stopped being
 true was not. **That is [RFC 151](../done/151-done-cannot-distinguish-shipped-from-working.md)'s
 subject with a measured instance**, and it is the fifth member of a pattern —
 [RFC 163](../accepted/163-two-route-extractors-two-blind-spots.md),
-[RFC 164](../accepted/164-the-link-sweep-rfc-000-mandates-is-unenforced.md),
+[RFC 164](../done/164-the-link-sweep-rfc-000-mandates-is-unenforced.md),
 [RFC 165](../accepted/165-the-gates-exemption-lists-are-unvalidated.md),
 [RFC 166](../accepted/166-reachability-stops-at-the-crate-boundary.md) — in
 which a rule was written, the mechanism sometimes built, and nothing failed when

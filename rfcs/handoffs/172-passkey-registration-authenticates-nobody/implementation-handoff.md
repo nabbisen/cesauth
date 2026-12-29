@@ -1,6 +1,6 @@
 # Developer Handoff — RFC 172: passkey registration must authenticate its subject
 
-**Governing RFC.** [`rfcs/accepted/172-passkey-registration-authenticates-nobody.md`](../../accepted/172-passkey-registration-authenticates-nobody.md)
+**Governing RFC.** [`rfcs/done/172-passkey-registration-authenticates-nobody.md`](../../done/172-passkey-registration-authenticates-nobody.md)
 — **read §4.1 and not §4.** §4 was wrong and §4.1 says how; following §4 would
 ship a fix that writes orphaned authenticator rows.
 **Review that found it.** `.git-exclude/reviewed/152-half-d-stage-1-review.md` §4

@@ -1,6 +1,8 @@
 # RFC 178 — The end-user app ships no stylesheet, and renders in Times New Roman
 
-**Status.** **Accepted 2026-11-04.** Proposed the same day by the architect,
+**Status.** Implemented (v0.92.6, v0.92.7). RFC 179 answered the open question of §3: the stylesheet was restored. **Evidence: `exercised`**: `e2e/specs/stylesheet-presence.spec.ts`.
+
+**Status until then.** **Accepted 2026-11-04.** Proposed the same day by the architect,
 found while reviewing RFC 176 §6.1b. **Not quoted here**, same shape as
 RFC 173/175: the owner's message named this file directly with `Follow:`
 and no separate handoff, which this project's standing precedent treats as

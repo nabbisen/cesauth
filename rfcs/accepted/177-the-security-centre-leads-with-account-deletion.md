@@ -1,6 +1,8 @@
 # RFC 177 — The security centre leads with account deletion, and other things only the running screens show
 
-**Status.** **Accepted** 2026-11-04 by the owner (*"Accepted."*). Proposed the
+**Status on 2026-12-29.** Accepted. **§4.1, §4.2 and §5 have shipped** (v0.92.6). **Open:** §4.4, adding a passkey in the browser and the order of the sign-in choices.
+
+**Status until then.** **Accepted** 2026-11-04 by the owner (*"Accepted."*). Proposed the
 same day by the architect, completing the half of the owner's frontend question
 that RFC 176 §6 deliberately left unsized.
 
@@ -172,7 +174,7 @@ The CSR pages ship **no stylesheet at all** — 0 author rules, body font
 `"Times New Roman"`, `h1` at the default 32 px, and six class names
 (`login-page`, `login-card`, `sr-only`, `btn-primary`, `btn-passkey`, `muted`)
 that nothing styles. See
-[RFC 178](../accepted/178-the-end-user-app-ships-no-stylesheet.md).
+[RFC 178](../done/178-the-end-user-app-ships-no-stylesheet.md).
 
 **The findings in §2 and §3 stand unchanged** — focus order and heading order
 are properties of the markup, not of CSS, and the reorder fixed a real defect.

@@ -1,6 +1,6 @@
 # RFC 184 — make the tamper alarm un-erasable, and record who tried
 
-**Governing RFC.** `rfcs/accepted/184-readonly-can-erase-the-tamper-alarm.md`
+**Governing RFC.** `rfcs/done/184-readonly-can-erase-the-tamper-alarm.md`
 — **accepted by the owner 2026-11-11**, severity read as **P1 for
 integrity-of-evidence**.
 **Target release.** **`0.98.0`, minor — earned**: it adds an acknowledgement

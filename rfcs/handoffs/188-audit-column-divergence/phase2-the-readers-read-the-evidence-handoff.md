@@ -1,7 +1,7 @@
 # Developer Handoff — RFC 188 Phase 2, the readers read the evidence
 
 **Target**: `0.109.0`, slice A of two · **Level**: minor
-**RFC**: `rfcs/accepted/188-the-chain-vouches-for-the-payload-the-console-shows-the-columns.md`
+**RFC**: `rfcs/done/188-the-chain-vouches-for-the-payload-the-console-shows-the-columns.md`
 — D8/D9, accepted 2026-11-17; Phase 1 shipped in `0.108.0`
 **Closes**: the residual `0.108.0`'s own CHANGELOG and the F-7 disposition
 both name — *"a tampered column can still hide a row from a filter"*

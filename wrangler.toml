@@ -156,10 +156,10 @@ WRANGLER_LOCAL          = "0"
 
 # --- Cron Triggers (v0.18.0) -----------------------------------------------
 # Cloudflare Workers Cron Triggers fire the `#[event(scheduled)]` handler
-# in `crates/backend/src/lib.rs` on the schedule below. cesauth uses
-# triggers only for the anonymous-trial retention sweep (ADR-004 §Q3);
-# future triggers will be added to this list and dispatched on the
-# `event.cron()` value.
+# in `crates/backend/src/lib.rs` on the schedule below. One trigger runs all
+# daily jobs; docs/src/deployment/cron-triggers.md lists them. The handler
+# compares the expression literally: change it here and in `lib.rs` together,
+# or no job runs.
 #
 # Operator visibility: Cloudflare's dashboard surfaces invocation
 # history under Workers & Pages → cesauth → Settings → Triggers.

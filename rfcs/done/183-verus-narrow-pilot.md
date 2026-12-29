@@ -1,6 +1,8 @@
 # RFC 183 — Verus narrow pilot: one proof obligation on the TOTP truncation
 
-**Status.** **Accepted 2026-11-09** — the owner's reply was *"RFC 183 is
+**Status.** Implemented (v0.96.0). **The verdict is reject.** **Evidence: `observed`**: Verus was run by hand. `ROADMAP.md` schedules what happens to `verification/`.
+
+**Status until then.** **Accepted 2026-11-09** — the owner's reply was *"RFC 183 is
 accepted."* **Handoff deliberately HELD until `0.95.0` is tagged**: slice 1 is
 with the dev team now, and this RFC's code (a `verification/` directory and a
 drift check in `drift-scan.sh`) landing on `main` first would put work into

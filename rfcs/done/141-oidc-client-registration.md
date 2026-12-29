@@ -1,7 +1,6 @@
 # RFC 141 — OIDC client registration has no API
 
-**Cycle 2 SHIPPED to `main` in `357c7f6`** (not yet released; 0.92.0's cut waits
-on cycle 2b). `GET /admin/console/clients` answered **200** and rendered *"Page
+**Cycle 2 SHIPPED to `main` in `357c7f6`** (released in 0.92.0). `GET /admin/console/clients` answered **200** and rendered *"Page
 not found"* to a signed-in operator because no `app.rs` route existed for it;
 the screen now lists, creates, updates, rotates and deletes, with the
 once-minted secret warned about **before** each action and shown in a

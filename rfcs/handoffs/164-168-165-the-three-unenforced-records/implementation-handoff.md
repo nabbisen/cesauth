@@ -1,8 +1,8 @@
 # Developer Handoff — RFC 164 + RFC 168 + RFC 165 §3: three unenforced records, one cycle
 
 **Governing RFCs.**
-`rfcs/accepted/164-the-link-sweep-rfc-000-mandates-is-unenforced.md`,
-`rfcs/accepted/168-the-release-record-does-not-reconcile.md`,
+`rfcs/done/164-the-link-sweep-rfc-000-mandates-is-unenforced.md`,
+`rfcs/done/168-the-release-record-does-not-reconcile.md`,
 `rfcs/accepted/165-the-gates-exemption-lists-are-unvalidated.md` §3.
 **Builds on.** `cc5329b` on `main` — tag `0.91.1`, 13/13 CI green.
 
