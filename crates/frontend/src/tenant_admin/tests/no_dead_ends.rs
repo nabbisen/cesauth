@@ -67,3 +67,21 @@ fn a_revoke_page_has_its_button_only_when_revoking_is_allowed() {
     assert!(refused.contains(refusal) && refused.contains("Reader (reader)"));
     assert!(!refused.contains("Preview revoke") && !refused.contains("name=\"csrf\""));
 }
+
+/// The route answers 400 without `user_id`, which it reads from the address.
+#[test]
+fn the_revoke_forms_post_to_an_address_the_route_accepts() {
+    use super::super::forms::role_assignment_revoke::{form_page, preview_page, RevokeInput};
+    let u = user("u-alice", "Alice");
+    let a = RoleAssignment {
+        id: "a-1".into(), user_id: "u-alice".into(), role_id: "r-reader".into(),
+        scope: Scope::System, granted_by: "x".into(), granted_at: 0, expires_at: None,
+    };
+    let input = RevokeInput {
+        assignment: &a, subject_user: &u, role_label: "Reader (reader)", error: None, csrf: "tok",
+    };
+    for html in [form_page(&principal(), &tenant(), &input), preview_page(&principal(), &tenant(), &input)] {
+        assert!(html.contains(r#"action="/admin/t/acme/role_assignments/a-1/delete?user_id=u-alice""#), "{html}");
+        assert!(!html.contains(r#"role_assignments/a-1/delete""#), "an address without user_id");
+    }
+}

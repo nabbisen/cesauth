@@ -22,6 +22,14 @@ pub struct RevokeInput<'a> {
     pub csrf:         &'a str,
 }
 
+/// The address of this page. The route finds the assignment through its
+/// user, so every link and form here must carry `user_id`.
+fn this_page(tenant: &Tenant, input: &RevokeInput<'_>) -> String {
+    format!("{}?user_id={}",
+        routes::role_assignment_delete(&tenant.slug, &input.assignment.id),
+        input.subject_user.id)
+}
+
 pub fn form_page(
     principal: &AdminPrincipal,
     tenant:    &Tenant,
@@ -43,7 +51,7 @@ pub fn form_page(
   </form>
 </section>"##,
             // RFC 108 escape contract.
-            action_url = escape(&routes::role_assignment_delete(&tenant.slug, &input.assignment.id)),
+            action_url = escape(&this_page(tenant, input)),
             csrf       = escape(input.csrf),
         )
     };
@@ -106,8 +114,8 @@ pub fn preview_page(
   </form>
 </section>"##,
         // RFC 108 escape contract.
-        back_url   = escape(&routes::role_assignment_delete(&tenant.slug, &input.assignment.id)),
-        action_url = escape(&routes::role_assignment_delete(&tenant.slug, &input.assignment.id)),
+        back_url   = escape(&this_page(tenant, input)),
+        action_url = escape(&this_page(tenant, input)),
         cancel_url = escape(&routes::user_role_assignments(&tenant.slug, &input.subject_user.id)),
         uid   = escape(&input.subject_user.id),
         uname = escape(user_label),

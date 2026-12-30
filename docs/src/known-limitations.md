@@ -33,6 +33,7 @@ running Worker. "Read" means found in the source code but not exercised.
 | A user's status is not checked at `/authorize`, and there is no screen or API to disable a user. | Read | Delete the user, or revoke their sessions. |
 | Subscription changes need an existing subscription, but nothing creates one. | Read | Insert the row with SQL. |
 | Accepting an invitation makes the user a member of the tenant, but gives no permissions in it. | Read | [Assign a role](./expert/admin-operations.md#give-a-role) as well. |
+| A role with an end date does not limit someone who may give roles: they can give the same role again without one. | Read | When you end such access, also check the role assignments of that tenant's users. |
 | The role on an invitation is not checked when it is issued. With a misspelt role the user gets an account, but no membership. | Read | Use exactly `owner`, `admin` or `member`. |
 
 ## Operations

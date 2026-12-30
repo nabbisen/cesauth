@@ -29,7 +29,7 @@ Version numbers after the next release are a plan, not a promise.
 | 0.112.0 | minor | **Admin tokens stay within their permissions.** A tenant administrator's token is limited to its tenant, and nobody can give a role that is stronger than their own. |
 | 0.112.0 | minor | **Migration 0020 is safe for a database with passkeys.** See [upgrading](docs/src/deployment/migration-procedures.md#migration-0020-and-existing-passkeys). |
 | 0.113.0 | minor | **Finish the tenancy console.** Slice 2: tenant detail, with `ViewTenancy` checked on the read routes and the design decisions written into a tracked document. Slice 3: the overview counters. |
-| after 0.113.0 | minor | **Ending access really ends it.** Deleting a user, suspending a tenant and retiring a key take effect at once; `allowed_scopes` and the session limits are enforced. See [Known limitations](docs/src/known-limitations.md). |
+| after 0.113.0 | minor | **Ending access really ends it.** Deleting a user, suspending a tenant and retiring a key take effect at once; `allowed_scopes`, session limits and the end date of a role are enforced. See [Known limitations](docs/src/known-limitations.md). |
 | after 0.113.0 | minor | **The remaining known limitations**: "Verify now" after retention, invitations and roles, subscriptions for new tenants, `cesauth-migrate import`, and the status of the repair job. |
 | RFC first | minor | **`ed25519-dalek` 2 → 3**, the real fix for RUSTSEC-2026-0620. It moves nine crates and reaches the audit chain, TOTP, PKCE and passkeys, so it needs its own test plan. |
 | RFC first | — | **The changelog does two jobs.** About 40% of it is release evidence. Give that a tracked place of its own and keep `CHANGELOG.md` to what changed for users. |

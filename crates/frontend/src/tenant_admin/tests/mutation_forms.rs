@@ -190,8 +190,8 @@ fn role_assignment_revoke_preview_round_trips_assignment_id() {
         assignment: &a, subject_user: &u, role_label: "Admin (admin)",
         error: None, csrf: "tok-1",
     });
-    // Apply path posts to /admin/t/acme/role_assignments/a-1/delete.
-    assert!(html.contains(r#"action="/admin/t/acme/role_assignments/a-1/delete""#));
+    // Apply path posts to /admin/t/acme/role_assignments/a-1/delete, with the user the route needs.
+    assert!(html.contains(r#"action="/admin/t/acme/role_assignments/a-1/delete?user_id=u-alice""#));
     assert!(html.contains(r#"name="confirm" value="yes""#));
 }
 
