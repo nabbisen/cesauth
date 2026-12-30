@@ -126,6 +126,12 @@ all four years of a leap-year cycle. Several tests that use the same date
 count as one. Until 0.108.0 a date function was wrong for 45% of all days,
 while every test passed because they all used 2024-01-01.
 
+### Where a test comes from
+
+Write a test from the requirement, the decision record or the RFC, not from
+the code. The scope rule for roles had passing tests, and they confirmed
+the mistake.
+
 ### Tests for permissions
 
 Show both that the wrong person is refused and that the right one still gets
@@ -139,7 +145,7 @@ urgent small fixes, work goes in this order:
 | Step | Where it is written |
 |---|---|
 | 1. Goals and limits | `ROADMAP.md`, [decision records](./adr/README.md) |
-| 2. Requirements | The RFC |
+| 2. Requirements | [Requirements](./requirements.md), then the RFC |
 | 3. Outer design and architecture | Decision records, [Architecture](./architecture.md) |
 | 4. Inner design | The RFC's proposed design, then the handoff in `rfcs/handoffs/` |
 | 5. Implementation | Follows the handoff |
@@ -206,8 +212,9 @@ folder `.git-exclude/` holds the team's working papers and is not published.
   tracked file.
 - A tracked file may name a private paper as the *source* of something, if it
   also states the substance itself.
-- This repository describes how cesauth behaves. The private requirements and
-  design papers describe version 0.78.13 and are kept only as records.
+- What cesauth **must** do is in [Requirements](./requirements.md) and the
+  decision records. They replace the private requirements, which described
+  version 0.78.13.
 
 The [Private document manifest](./private-document-manifest.md) lists those
 papers and where their content is. `scripts/drift-scan.sh` checks that the
@@ -219,6 +226,9 @@ When you write documentation:
 
 - Describe what the code does today, not when it was added. History belongs
   in the changelog.
+- **Compare it with [Requirements](./requirements.md) first.** The code can be
+  wrong. If the two differ, do not write the behaviour down as if it were
+  intended: record a defect, or the decision that changed the requirement.
 - Say each thing in one place, and link to it.
 - If something does not work, say so in
   [Known limitations](../known-limitations.md).

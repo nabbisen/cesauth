@@ -15,8 +15,11 @@ Workers. The implementation has host tests, but no FIDO certification.
 | Autofill sign-in (conditional UI) | Not supported |
 | Transports and backup flags | Not recorded. The columns exist but hold fixed values. |
 
-A passkey counts as strong enough on its own: a user who also has an
-authenticator app is not asked for a code after a passkey sign-in.
+A user who also has an authenticator app is not asked for a code after a
+passkey sign-in. The reason is that the device is supposed to have checked a
+PIN or fingerprint. **cesauth does not confirm that it did**, so with some
+security keys, having the key is enough. See
+[Known limitations](../known-limitations.md#signing-in).
 
 A passkey belongs to one hostname, `WEBAUTHN_RP_ID`. If that changes, every
 existing passkey stops working.

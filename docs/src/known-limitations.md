@@ -19,6 +19,8 @@ running Worker. "Read" means found in the source code but not exercised.
 |---|---|---|
 | **There is no page for adding a passkey.** The routes `/webauthn/register/…` work, but nothing in the browser calls them. New users therefore cannot use passkeys. | Read | Build that page yourself, on the same hostname. |
 | A user who is sent to sign in from a `/me/…` page does not return to that page. | Read | Open the page again. |
+| **A passkey is accepted even if the device did not ask for a PIN or fingerprint**, and no authenticator code is asked for afterwards. | Read | Do not count a passkey sign-in as two factors. |
+| The message after an action on a `/me/…` page is never shown, not even when ending other sessions failed. | Read | Check the list of sessions afterwards. |
 | The Turnstile challenge is never shown, but is demanded after repeated magic-link requests. Those requests then fail until the limit resets, whether or not you configured Turnstile. | Read | Wait about five minutes. |
 
 ## Tokens and sessions
@@ -38,6 +40,7 @@ running Worker. "Read" means found in the source code but not exercised.
 | **Suspending or deleting a tenant does not stop its users signing in.** | Tested for suspension | Also revoke their sessions, and block them in your applications. |
 | A user's status is not checked at `/authorize`, and there is no screen or API to disable a user. | Read | Revoke their sessions and block them in your applications. |
 | **Deleting an account does not end its sessions or refresh tokens.** | Read | [End the sessions first](./expert/admin-operations.md#account-deletion). Refresh tokens can work until they expire. |
+| **A role given for one organization or group gives no rights.** `role-organization-admin` therefore has no effect. | Read | Give roles for the tenant. |
 | The status of an organization is only recorded. Its members keep what their roles allow. | Read | Remove their roles. |
 | Subscription changes need an existing subscription, but nothing creates one. | Read | Insert the row with SQL. |
 | Accepting an invitation makes the user a member of the tenant, but gives no permissions in it. | Read | [Assign a role](./expert/admin-operations.md#give-a-role) as well. |
@@ -51,6 +54,8 @@ running Worker. "Read" means found in the source code but not exercised.
 | **`cesauth-migrate import` and `refresh-staging` do not work.** | Read | [Use a D1 export](./deployment/data-migration.md#moving-a-deployment). |
 | Redacted exports still contain email addresses in the audit log. | Read | Treat them as personal data. |
 | **After audit retention deletes its first rows, "Verify now" reports tampering that did not happen.** The daily check does not have this problem. | Tested | Do not use "Verify now" once rows have been deleted, or set `AUDIT_RETENTION_DAYS = "0"`. By default nothing is deleted before 365 days. If the false alarm is already there, see [When the check fails](./expert/audit-log-hash-chain.md#when-the-check-fails). |
+| **An audit event can be lost without a trace** when the database does not answer. The action itself succeeds. | Read | Compare important changes with the log of your deployment tool or ticket. |
+| Log lines and audit rows do not carry a request id, so they cannot be matched to each other. | Read | Compare the time, the subject and the client. |
 | The shorter retention for introspection events has no effect. They are kept as long as the rest. | Read | Expect more rows if you use `/introspect` heavily. |
 | Abandoned authenticator-app enrolments are cleaned up only on some days. | Read | [Delete them by hand](./deployment/totp.md#unfinished-enrolments). |
 | The TOTP key cannot be rotated without everyone enrolling again. | Read | [Plan for it](./deployment/totp.md#replacing-the-encryption-key). |

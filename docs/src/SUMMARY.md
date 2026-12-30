@@ -45,6 +45,7 @@
 
 # How it works
 
+- [Requirements](./expert/requirements.md)
 - [Architecture overview](./expert/architecture.md)
     - [Crate layout](./expert/crate-layout.md)
     - [Ports and adapters](./expert/ports-adapters.md)

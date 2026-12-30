@@ -1,8 +1,9 @@
 # SaaS Extension Acceptance Report
 
 > **Historical record.** Written for 0.64.0. It records what was accepted
-> then, and some of it was later found to be incomplete. For today, see
-> [Tenancy](./tenancy.md) and [Known limitations](../known-limitations.md).
+> then. **Several ✅ below were wrong**, among them organization and group
+> scopes, before/after values, and "without gaps". For today, see
+> [Requirements](./requirements.md).
 
 This document traces each acceptance criterion from the SaaS extension specification
 (§16) to the implementing RFC, migration, and module. For auditors and maintainers.

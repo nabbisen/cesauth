@@ -23,7 +23,7 @@ Each line is one JSON object:
 | `category` | `http`, `auth`, `session`, `rate_limit`, `storage`, `crypto`, `config`, `dev`, `magic` |
 | `msg` | Text |
 | `subject` | A user, client or session id, when there is one |
-| `request_id` | Identifies the request, when there is one |
+| `request_id` | Meant to identify the request. **Never written today.** |
 
 `LOG_LEVEL` sets the lowest level that is written. **`auth`, `session`,
 `crypto` and `magic` lines are dropped** unless `LOG_EMIT_SENSITIVE = "1"`,
@@ -71,7 +71,7 @@ export, or with SQL. The main columns:
 | `actor` | Who **did** it, since 0.103.0. Empty when nobody did, as for a daily task. |
 | `client_id` | The client involved |
 | `reason` | Short details |
-| `request_id` | The same id as in the logs |
+| `request_id` | Meant to match the logs. **Always empty today.** |
 
 `ip` and `user_agent` exist but are always empty. The one trace of an
 address is a masked one in the `reason` of `anonymous_created`.

@@ -1,5 +1,7 @@
 # RFC 015: Request traceability — correlation ID + lifecycle log + audit cross-link
 
+> **2026-12-30 — released, but incomplete.** Nothing calls `with_request_id`, so no log line or audit row carries an id. RFC 190 proposes to finish it.
+
 **Status**: Implemented
 **ROADMAP**: External review follow-up — operator question on logging completeness and traceability
 **ADR**: This RFC produces ADR-018 documenting (a) the correlation-ID design, (b) the deliberate absence of a file-writing logger

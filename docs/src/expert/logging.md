@@ -16,7 +16,7 @@ This page is about the second. For reading it in production, see
 One JSON object per line:
 
 ```json
-{"ts":1715712445,"level":"info","category":"http","msg":"/token grant_type=authorization_code","subject":"demo-cli","request_id":"8a1f…"}
+{"ts":1715712445,"level":"info","category":"http","msg":"/token grant_type=authorization_code","subject":"demo-cli"}
 ```
 
 | Field | Notes |
@@ -26,7 +26,7 @@ One JSON object per line:
 | `category` | See below |
 | `msg` | Text |
 | `subject` | Optional: a client id, user id or counter name |
-| `request_id` | Optional: Cloudflare's `cf-ray`, also stored in the audit row of the same request |
+| `request_id` | Meant to hold Cloudflare's `cf-ray`. **Never written today**, so lines of one request cannot be matched; use the time and `subject`. |
 
 A few lines, mostly serious errors, are plain text and not JSON.
 

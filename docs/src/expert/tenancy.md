@@ -91,14 +91,14 @@ An assignment is valid for one place:
 ```
 
 The kinds are `system`, `tenant`, `organization`, `group` and `user`.
-`system` covers everything. **Every other scope covers only exactly that
-one thing.** A tenant assignment does not reach down into its organizations
-by itself; the calling code has to ask at the tenant level.
+An assignment is meant to cover its place and everything inside it. **That is
+not so today.** `system` covers everything, but every other scope covers only
+exactly that one thing, and all forms in the tenant admin area ask about the
+tenant.
 
-All forms in the tenant admin area ask at the tenant level today. An
-assignment of `role-organization-admin` for one organization is therefore
-stored, but does not let the person use the forms. Assign roles at tenant
-level for now.
+An assignment of `role-organization-admin` for one organization is therefore
+stored, but gives no rights. Assign roles at tenant level for now. This is a
+defect and not the design; see [Requirements](./requirements.md#permissions).
 
 ### In code
 

@@ -1,5 +1,7 @@
 # RFC 036 — Audit request_id end-to-end wiring
 
+> **2026-12-30 — released, but incomplete.** Step 3 was not done: both `write_owned` functions pass `None`, and the column is still always empty. RFC 190 proposes to finish it.
+
 **Status**: Implemented  
 **Priority**: P2 (RFC 015 partial implementation)  
 **Size**: Medium (~60 LOC)  

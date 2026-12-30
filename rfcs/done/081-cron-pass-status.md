@@ -1,5 +1,7 @@
 # RFC 081 — Cron pass status surface
 
+> **2026-12-30 — released, but incomplete.** The results are stored in KV, but no screen reads them (RFC 161).
+
 **Status**: Implemented  
 **Tier**: P2  
 **Size**: Medium  

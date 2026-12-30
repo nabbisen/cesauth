@@ -16,9 +16,9 @@ change to them can be detected. The reasoning is in
 | `subject` | Whom or what it happened to |
 | `actor` | Who did it, if someone else: an admin token id or user id. Empty before 0.103.0. |
 | `client_id` | The application |
-| `ip`, `user_agent` | Where the request came from |
+| `ip`, `user_agent` | Always empty |
 | `reason` | Details; for many kinds, JSON |
-| `request_id` | The same id as in the [operational log](./logging.md) |
+| `request_id` | Meant to name the request. **Always empty today**; see [Known limitations](../known-limitations.md#operations). |
 | `payload` | All of the above as one JSON document. This is what is hashed. |
 | `payload_hash`, `previous_hash`, `chain_hash` | The chain |
 | `created_at` | When the row was written |
@@ -70,13 +70,14 @@ row.
 
 These kinds exist in the code but are never written: `auth_succeeded`,
 `session_created`, `session_started`, `session_expired`,
-`session_revoked_by_admin` and `webauthn_failed`. Do not build alerts on
-them.
+`session_revoked_by_admin`, `webauthn_failed`, `introspection_row_missing`,
+`operation_previewed` and `operation_applied`. Do not build alerts on them.
 
 ## What can be missing
 
-- **A failed write.** The request goes on, and the event is lost. A line in
-  the operational log is the only trace. The chain stays valid.
+- **A failed write.** The request goes on, and the event is lost. In
+  most cases, such as an unreachable database, **nothing is logged either**.
+  The chain stays valid.
 - **Old rows.** A daily task deletes rows older than `AUDIT_RETENTION_DAYS`,
   365 by default. It keeps the first row, and everything newer than 100 rows
   before the last verified one. `"0"` keeps everything.

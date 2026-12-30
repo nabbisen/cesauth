@@ -4,6 +4,10 @@
 **RFC**: RFC 015  
 **Date**: 2026-05-xx  
 
+> **Since then (2026-12-30).** The columns and types exist, but nothing sets
+> the id: `request_id` is empty in every log line and audit row. RFC 190
+> proposes to finish it.
+
 ## Context
 
 The v0.50.1 external review asked whether cesauth's server logging is

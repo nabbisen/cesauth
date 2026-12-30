@@ -26,16 +26,21 @@ Version numbers after the next release are a plan, not a promise.
 | Release | Level | Content |
 |---|---|---|
 | 0.113.0 | minor | **Finish the tenancy console** ([RFC 189](rfcs/accepted/189-finish-the-tenancy-console.md)). Links to forms open on the first click, the tenant page shows the tenant, lists are complete, the overview adds up, and no failed read looks like a fact. |
+| after 0.113.0 | minor | **Three lost requirements** ([RFC 190](rfcs/proposed/190-requirements-the-code-does-not-meet.md), waits for the owner): roles reach into organizations and groups, a passkey needs a PIN or fingerprint, and audit events name their request and are not lost silently. |
 | after 0.113.0 | minor | **Ending access really ends it.** Deleting a user, suspending a tenant and retiring a key take effect at once; `allowed_scopes`, session limits and the end date of a role are enforced. See [Known limitations](docs/src/known-limitations.md). |
 | after 0.113.0 | minor | **The remaining known limitations**: "Verify now" after retention, invitations and roles, subscriptions for new tenants (with the number per plan), `cesauth-migrate import`, and the status of the repair job. |
 | RFC first | minor | **`ed25519-dalek` 2 → 3**, the real fix for RUSTSEC-2026-0620. It moves nine crates and reaches the audit chain, TOTP, PKCE and passkeys, so it needs its own test plan. |
 | RFC first | — | **The changelog does two jobs.** About 40% of it is release evidence. Give that a tracked place of its own and keep `CHANGELOG.md` to what changed for users. |
 | RFC 131 §0 | minor | **Cost, alerts, safety and config screens.** They exist but say "not implemented". Slices 3–6; the old templates go when a screen replaces them. |
 | RFC 177 §4.4 | minor | **Adding a passkey in the browser.** The routes exist, but no page offers it. Decide the order of the sign-in choices at the same time. |
+| any release | patch | **Show the message after an action.** `/me/…` pages store one, also for a failure, and nothing displays it. |
+| any release | minor | **Mail texts.** Say how long a code is valid and that it can be ignored. Give invitations their own text, with the tenant's name. |
+| any release | minor | **Deleting one's own account takes one click.** Ask for the address to be typed, as the design says. |
+| any release | patch | **Replace "spec §N" in code comments** with the rule. The numbers belong to papers nobody can read. Two comments are wrong: the head of `discovery.rs`, and `check_action` in `gate.rs`. |
 | RFC 176 §6 | minor | **Text sizes and control heights** for older eyes. The colours were fixed in 0.92.6; there are no typography tokens yet. |
 | RFC 185 | minor | **Translate the server-rendered pages.** Most files under `admin/`, `tenancy_console/` and `tenant_admin/` do not use the catalogue, and page titles are fixed text. |
 | needs an RFC | minor | **Error texts from the API appear untranslated in the consoles.** Changing them changes the API, so decide the contract first. |
-| RFC 166 §3 | patch | **Count what nothing calls**: services in `core`, views in `frontend`, registered routes without a caller. The number decides which check to build. |
+| RFC 166 §3 | patch | **Count what nothing calls**: services, views, routes. A first count on 2026-12-30 found about 60 functions and 9 audit kinds, among them five RFCs marked done. This check would have found them. |
 | RFC 163 | patch | **The duplicate-route test misses routes** written with a space before the bracket. Fix the search and make it fail when it finds nothing. |
 | RFC 171 Q2 | patch | **Compare the in-memory adapter with D1** on every documented error. They have disagreed before, and all tests were green. |
 | RFC 183 | patch | **Try Kani on the two TOTP obligations**, nothing more. Either result removes `verification/` and its check in `drift-scan.sh`. |
@@ -99,6 +104,15 @@ Not scheduled. They need demand or a design first.
 - Checking the make of a passkey (FIDO attestation), and FIDO certification.
 - Signing in through another identity provider.
 
+**Tenants**
+
+- Settings per tenant: allowed sign-in methods, a required second factor,
+  the idle timeout, the default language, name and look.
+- Plans that switch features, limit users and set the audit retention, and an
+  effect when a trial or subscription ends.
+- Suspending and restoring a user; renaming a tenant in the console.
+- Refusing roles for trial users.
+
 **OAuth**
 
 - Device authorization (RFC 8628), for command-line tools and televisions.
@@ -113,6 +127,14 @@ Not scheduled. They need demand or a design first.
 - Metrics about sign-ins and tokens, through Logpush or Cloudflare Analytics
   Engine.
 - Rate limits based on real use.
+- Audit: scope and result as columns, before and after values, a view for
+  users of their own events ([ADR-010](docs/src/expert/adr/010-audit-log-hash-chain.md)).
+- Telling a user about a new device or a reused refresh token
+  ([ADR-011](docs/src/expert/adr/011-refresh-token-reuse-hardening.md)).
+- Removing old rows from `user_sessions`, which only grows
+  ([ADR-012](docs/src/expert/adr/012-sessions.md)).
+- API: a message next to the error code, page by page lists in `/api/v1`, and
+  a limit for the size of requests.
 - `cesauth-migrate`: continue after an interruption, and talk to Cloudflare
   without wrangler.
 

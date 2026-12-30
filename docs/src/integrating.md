@@ -57,7 +57,7 @@ you lose it, replace it.
 | `redirect_uris` | Where users may be sent back to. Complete addresses without `#`. The request must match one of them **exactly**, including a slash at the end. |
 | `allowed_scopes` | From `openid`, `profile`, `email`, `offline_access`. **Recorded, but not enforced yet.** |
 | `token_auth_method` | `none` for public clients. For others `client_secret_basic` (header) or `client_secret_post` (form field). Only the one you register is accepted. |
-| `audience` | Only for [introspection](./expert/oidc-tokens.md) |
+| `audience` | Only for [introspection](./expert/oidc-tokens.md). When set, the client can ask only about access tokens for this audience. **Without it, a confidential client can ask about the tokens of every client.** |
 
 ### Changing it
 
