@@ -41,6 +41,9 @@ impl TenantRepository for StubTenants {
     async fn list_non_deleted(&self) -> PortResult<Vec<Tenant>> {
         Ok(self.rows.borrow().iter().filter(|t| t.status != TenantStatus::Deleted).cloned().collect())
     }
+    async fn page(&self, _: Option<&str>, _: u32) -> PortResult<Vec<Tenant>> {
+        unimplemented!("the tenant area reads no pages")
+    }
     async fn set_status(&self, _: &str, _: TenantStatus, _: i64) -> PortResult<()> { Ok(()) }
     async fn update_display_name(&self, _: &str, _: &str, _: i64) -> PortResult<()> { Ok(()) }
 }

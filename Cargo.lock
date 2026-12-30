@@ -357,8 +357,10 @@ dependencies = [
 name = "cesauth-migrate-test"
 version = "0.112.0"
 dependencies = [
+ "cesauth-adapter-test",
  "cesauth-core",
  "rusqlite",
+ "tokio",
 ]
 
 [[package]]

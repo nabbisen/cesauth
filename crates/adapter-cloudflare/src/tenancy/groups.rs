@@ -1,6 +1,7 @@
 //! `GroupRepository` D1 adapter.
 
 use cesauth_core::ports::{PortError, PortResult};
+use cesauth_core::tenancy::page;
 use cesauth_core::tenancy::ports::GroupRepository;
 use cesauth_core::tenancy::types::{Group, GroupParent, GroupStatus};
 use serde::Deserialize;
@@ -113,6 +114,18 @@ impl GroupRepository for CloudflareGroupRepository<'_> {
              ORDER BY created_at DESC"
         ))
             .bind(&[tenant_id.into()]).map_err(|_| PortError::Unavailable)?
+            .all().await.map_err(|_| PortError::Unavailable)?;
+        let rows: Vec<GroupRow> = rows.results().map_err(|_| PortError::Serialization)?;
+        rows.into_iter().map(GroupRow::into_domain).collect()
+    }
+
+    async fn page_tenant_scoped(&self, tenant_id: &str, after: Option<&str>, limit: u32)
+        -> PortResult<Vec<Group>>
+    {
+        let db = db(self.env)?;
+        let rows = db.prepare(&format!("SELECT {COLS} {}", page::TENANT_GROUPS_SQL))
+            .bind(&[tenant_id.into(), after.unwrap_or("").into(), limit.into()])
+            .map_err(|_| PortError::Unavailable)?
             .all().await.map_err(|_| PortError::Unavailable)?;
         let rows: Vec<GroupRow> = rows.results().map_err(|_| PortError::Serialization)?;
         rows.into_iter().map(GroupRow::into_domain).collect()

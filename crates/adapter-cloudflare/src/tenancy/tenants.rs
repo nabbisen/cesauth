@@ -1,6 +1,7 @@
 //! `TenantRepository` D1 adapter.
 
 use cesauth_core::ports::{PortError, PortResult};
+use cesauth_core::tenancy::page;
 use cesauth_core::tenancy::ports::TenantRepository;
 use cesauth_core::tenancy::types::{Tenant, TenantStatus};
 use serde::Deserialize;
@@ -111,6 +112,15 @@ impl TenantRepository for CloudflareTenantRepository<'_> {
         let rows = db.prepare(&format!(
             "SELECT {COLS} FROM tenants WHERE status != 'deleted' ORDER BY created_at DESC"
         )).all().await.map_err(|_| PortError::Unavailable)?;
+        let rows: Vec<TenantRow> = rows.results().map_err(|_| PortError::Serialization)?;
+        rows.into_iter().map(TenantRow::into_domain).collect()
+    }
+
+    async fn page(&self, after: Option<&str>, limit: u32) -> PortResult<Vec<Tenant>> {
+        let db = db(self.env)?;
+        let rows = db.prepare(&format!("SELECT {COLS} {}", page::TENANTS_SQL))
+            .bind(&[after.unwrap_or("").into(), limit.into()]).map_err(|_| PortError::Unavailable)?
+            .all().await.map_err(|_| PortError::Unavailable)?;
         let rows: Vec<TenantRow> = rows.results().map_err(|_| PortError::Serialization)?;
         rows.into_iter().map(TenantRow::into_domain).collect()
     }

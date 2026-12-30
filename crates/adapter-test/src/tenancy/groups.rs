@@ -34,6 +34,12 @@ impl GroupRepository for InMemoryGroupRepository {
                    && !matches!(r.status, GroupStatus::Deleted))
            .cloned().collect())
     }
+    async fn page_tenant_scoped(&self, tenant: &str, after: Option<&str>, limit: u32)
+        -> PortResult<Vec<Group>>
+    {
+        let rows = self.list_tenant_scoped(tenant).await?;
+        Ok(super::page_of(rows, |r: &Group| &r.slug, after, limit))
+    }
     async fn list_for_organization(&self, org_id: &str) -> PortResult<Vec<Group>> {
         Ok(self.rows.lock().unwrap().values()
            .filter(|r| matches!(&r.parent, GroupParent::Organization { organization_id }

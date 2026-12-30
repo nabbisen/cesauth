@@ -17,3 +17,5 @@ authors                 = { workspace = true }
 [dev-dependencies]
 rusqlite                    = { version = "0.41", features = ["bundled"] }
 cesauth-core                = { workspace = true }
+cesauth-adapter-test        = { workspace = true }
+tokio                       = { version = "1", features = ["macros", "rt"] }

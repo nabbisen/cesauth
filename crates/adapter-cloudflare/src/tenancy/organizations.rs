@@ -1,6 +1,7 @@
 //! `OrganizationRepository` D1 adapter.
 
 use cesauth_core::ports::{PortError, PortResult};
+use cesauth_core::tenancy::page;
 use cesauth_core::tenancy::ports::OrganizationRepository;
 use cesauth_core::tenancy::types::{Organization, OrganizationStatus};
 use serde::Deserialize;
@@ -124,6 +125,18 @@ impl OrganizationRepository for CloudflareOrganizationRepository<'_> {
              WHERE tenant_id = ?1 AND status != 'deleted' ORDER BY created_at DESC"
         ))
             .bind(&[tenant_id.into()]).map_err(|_| PortError::Unavailable)?
+            .all().await.map_err(|_| PortError::Unavailable)?;
+        let rows: Vec<OrgRow> = rows.results().map_err(|_| PortError::Serialization)?;
+        rows.into_iter().map(OrgRow::into_domain).collect()
+    }
+
+    async fn page_for_tenant(&self, tenant_id: &str, after: Option<&str>, limit: u32)
+        -> PortResult<Vec<Organization>>
+    {
+        let db = db(self.env)?;
+        let rows = db.prepare(&format!("SELECT {COLS} {}", page::ORGANIZATIONS_SQL))
+            .bind(&[tenant_id.into(), after.unwrap_or("").into(), limit.into()])
+            .map_err(|_| PortError::Unavailable)?
             .all().await.map_err(|_| PortError::Unavailable)?;
         let rows: Vec<OrgRow> = rows.results().map_err(|_| PortError::Serialization)?;
         rows.into_iter().map(OrgRow::into_domain).collect()

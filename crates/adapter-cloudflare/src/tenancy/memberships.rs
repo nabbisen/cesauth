@@ -5,6 +5,7 @@
 //! is shaped around lookups by either side of the relation.
 
 use cesauth_core::ports::{PortError, PortResult};
+use cesauth_core::tenancy::page;
 use cesauth_core::tenancy::ports::MembershipRepository;
 use cesauth_core::tenancy::types::{
     GroupMembership, OrganizationMembership, OrganizationRole,
@@ -149,6 +150,20 @@ impl MembershipRepository for CloudflareMembershipRepository<'_> {
              FROM user_tenant_memberships WHERE tenant_id = ?1 ORDER BY joined_at"
         )
             .bind(&[t.into()]).map_err(|_| PortError::Unavailable)?
+            .all().await.map_err(|_| PortError::Unavailable)?;
+        let rows: Vec<TenantMembershipRow> = rows.results().map_err(|_| PortError::Serialization)?;
+        rows.into_iter().map(TenantMembershipRow::into_domain).collect()
+    }
+
+    async fn page_tenant_members(&self, t: &str, after: Option<&str>, limit: u32)
+        -> PortResult<Vec<TenantMembership>>
+    {
+        let db = db(self.env)?;
+        let rows = db.prepare(&format!(
+            "SELECT tenant_id, user_id, role, joined_at {}", page::TENANT_MEMBERS_SQL
+        ))
+            .bind(&[t.into(), after.unwrap_or("").into(), limit.into()])
+            .map_err(|_| PortError::Unavailable)?
             .all().await.map_err(|_| PortError::Unavailable)?;
         let rows: Vec<TenantMembershipRow> = rows.results().map_err(|_| PortError::Serialization)?;
         rows.into_iter().map(TenantMembershipRow::into_domain).collect()

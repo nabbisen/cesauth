@@ -31,6 +31,13 @@ impl OrganizationRepository for InMemoryOrganizationRepository {
            .filter(|r| r.tenant_id == tenant && !matches!(r.status, OrganizationStatus::Deleted))
            .cloned().collect())
     }
+    async fn page_for_tenant(&self, tenant: &str, after: Option<&str>, limit: u32)
+        -> PortResult<Vec<Organization>>
+    {
+        let rows = self.rows.lock().unwrap().values()
+            .filter(|r| r.tenant_id == tenant).cloned().collect();
+        Ok(super::page_of(rows, |r: &Organization| &r.slug, after, limit))
+    }
     async fn set_status(&self, id: &str, s: OrganizationStatus, now: i64) -> PortResult<()> {
         let mut g = self.rows.lock().unwrap();
         match g.get_mut(id) {

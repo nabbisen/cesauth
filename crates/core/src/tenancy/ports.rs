@@ -42,6 +42,10 @@ pub trait TenantRepository {
     /// misleading the next reader.
     async fn list_non_deleted(&self) -> PortResult<Vec<Tenant>>;
 
+    /// Up to `limit` tenants whose slug is after `after`, in slug order.
+    /// Deleted ones are included.
+    async fn page(&self, after: Option<&str>, limit: u32) -> PortResult<Vec<Tenant>>;
+
     async fn set_status(
         &self,
         id: &str,
@@ -70,6 +74,11 @@ pub trait OrganizationRepository {
     /// Organizations inside one tenant. Active (non-deleted) only.
     async fn list_for_tenant(&self, tenant_id: &str) -> PortResult<Vec<Organization>>;
 
+    /// Up to `limit` of a tenant's organizations whose slug is after `after`,
+    /// in slug order. Deleted ones are included.
+    async fn page_for_tenant(&self, tenant_id: &str, after: Option<&str>, limit: u32)
+        -> PortResult<Vec<Organization>>;
+
     async fn set_status(
         &self,
         id: &str,
@@ -95,6 +104,11 @@ pub trait GroupRepository {
 
     /// List groups whose parent is the given tenant directly.
     async fn list_tenant_scoped(&self, tenant_id: &str) -> PortResult<Vec<Group>>;
+
+    /// Up to `limit` of the groups directly under a tenant whose slug is after
+    /// `after`, in slug order. Deleted ones are not included.
+    async fn page_tenant_scoped(&self, tenant_id: &str, after: Option<&str>, limit: u32)
+        -> PortResult<Vec<Group>>;
 
     /// List groups whose parent is the given organization.
     async fn list_for_organization(&self, org_id: &str) -> PortResult<Vec<Group>>;
@@ -125,6 +139,10 @@ pub trait MembershipRepository {
         &self,
         tenant_id: &str,
     ) -> PortResult<Vec<TenantMembership>>;
+    /// Up to `limit` of a tenant's members whose user id is after `after`, in
+    /// user id order.
+    async fn page_tenant_members(&self, tenant_id: &str, after: Option<&str>, limit: u32)
+        -> PortResult<Vec<TenantMembership>>;
     async fn list_tenants_for_user(
         &self,
         user_id: &str,

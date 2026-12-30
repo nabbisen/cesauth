@@ -43,6 +43,12 @@ impl MembershipRepository for InMemoryMembershipRepository {
         Ok(self.state.lock().unwrap().tenants.iter()
            .filter(|r| r.tenant_id == t).cloned().collect())
     }
+    async fn page_tenant_members(&self, t: &str, after: Option<&str>, limit: u32)
+        -> PortResult<Vec<TenantMembership>>
+    {
+        let rows = self.list_tenant_members(t).await?;
+        Ok(super::page_of(rows, |r: &TenantMembership| &r.user_id, after, limit))
+    }
     async fn list_tenants_for_user(&self, u: &str) -> PortResult<Vec<TenantMembership>> {
         Ok(self.state.lock().unwrap().tenants.iter()
            .filter(|r| r.user_id == u).cloned().collect())

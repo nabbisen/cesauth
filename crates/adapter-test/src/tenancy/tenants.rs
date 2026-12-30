@@ -30,6 +30,10 @@ impl TenantRepository for InMemoryTenantRepository {
            .filter(|r| !matches!(r.status, TenantStatus::Deleted))
            .cloned().collect())
     }
+    async fn page(&self, after: Option<&str>, limit: u32) -> PortResult<Vec<Tenant>> {
+        let rows = self.rows.lock().unwrap().values().cloned().collect();
+        Ok(super::page_of(rows, |r: &Tenant| &r.slug, after, limit))
+    }
     async fn set_status(&self, id: &str, s: TenantStatus, now: i64) -> PortResult<()> {
         let mut g = self.rows.lock().unwrap();
         match g.get_mut(id) {
