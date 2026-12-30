@@ -19,6 +19,7 @@
 
 use crate::escape;
 use cesauth_core::admin::types::AdminPrincipal;
+use cesauth_core::i18n::{lookup, Locale, MessageKey};
 use cesauth_core::routes::tenancy_console as routes;
 use cesauth_core::tenancy::types::{Tenant, TenantStatus};
 
@@ -111,8 +112,8 @@ fn render_form(t: &Tenant, selected: Option<TenantStatus>, reason: &str, csrf: &
     <fieldset>
       <legend>Target status</legend>
       <p>{ra} <label for="s_active">    <code>active</code> — visible and usable</label></p>
-      <p>{rs} <label for="s_suspended"> <code>suspended</code> — preserves data; sign-ins refused</label></p>
-      <p>{rd} <label for="s_deleted">   <code>deleted</code> — soft delete; row preserved for audit/recovery</label></p>
+      <p>{rs} <label for="s_suspended"> <code>suspended</code> — data is kept; does not stop sign-ins</label></p>
+      <p>{rd} <label for="s_deleted">   <code>deleted</code> — hidden from the list; data is kept; does not stop sign-ins</label></p>
     </fieldset>
     <p>
       <label for="reason">Reason (recorded in audit log)</label><br>
@@ -139,6 +140,14 @@ fn radio(name: &str, value: &str, checked: bool, id: &str) -> String {
     )
 }
 
+/// What the change does, as a warning. `badge` is the class of the label.
+pub(super) fn status_warning(badge: &str, label: &str, key: MessageKey) -> String {
+    format!(
+        r#"<p role="status" class="critical"><span class="badge {badge}">{label}</span> {text}</p>"#,
+        text = escape(lookup(key, Locale::En)),
+    )
+}
+
 fn render_diff(t: &Tenant, target: TenantStatus, reason: &str) -> String {
     let same = t.status == target;
     let warning = if same {
@@ -146,8 +155,8 @@ fn render_diff(t: &Tenant, target: TenantStatus, reason: &str) -> String {
     } else {
         match target {
             TenantStatus::Active    => String::new(),
-            TenantStatus::Suspended => r##"<p role="status" class="critical"><span class="badge warn">caution</span> Suspending the tenant records the status. It <strong>does not stop sign-ins</strong>: to keep the users of this tenant out, revoke their sessions and block them in your applications.</p>"##.to_owned(),
-            TenantStatus::Deleted   => r##"<p role="status" class="critical"><span class="badge critical">danger</span> Soft-deleting the tenant hides it from the active list. Data is preserved but the tenant becomes unreachable through normal flows. Recovery requires manual SQL.</p>"##.to_owned(),
+            TenantStatus::Suspended => status_warning("warn", "caution", MessageKey::TenantSuspendWarning),
+            TenantStatus::Deleted   => status_warning("critical", "danger", MessageKey::TenantDeleteWarning),
             TenantStatus::Pending   => String::new(),
         }
     };
@@ -219,6 +228,7 @@ mod tests {
         assert!(html.contains(r#"value="active""#));
         assert!(html.contains(r#"value="suspended""#));
         assert!(html.contains(r#"value="deleted""#));
+        assert!(!html.contains("sign-ins refused"), "no status stops sign-ins today");
     }
 
     #[test]
@@ -235,8 +245,9 @@ mod tests {
     #[test]
     fn confirm_page_warns_on_delete() {
         let html = confirm_page(&p(), &t(), TenantStatus::Deleted, "wind-down", "tok-1");
-        assert!(html.contains("Soft-deleting"));
-        assert!(html.contains("Recovery requires manual SQL"));
+        assert!(html.contains("hides it from the list"));
+        assert!(html.contains("does not stop sign-ins"));
+        assert!(html.contains("To restore the tenant"));
     }
 
     #[test]

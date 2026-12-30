@@ -2,6 +2,8 @@
 
 use crate::escape;
 use cesauth_core::admin::types::AdminPrincipal;
+use cesauth_core::i18n::MessageKey;
+use super::tenant_set_status::status_warning;
 use cesauth_core::routes::tenancy_console as routes;
 use cesauth_core::tenancy::types::{Organization, OrganizationStatus};
 
@@ -35,8 +37,8 @@ pub fn form_page(
     <fieldset>
       <legend>Target status</legend>
       <p><input type="radio" id="s_active"    name="status" value="active"   {ca}> <label for="s_active">    <code>active</code></label></p>
-      <p><input type="radio" id="s_suspended" name="status" value="suspended"{cs}> <label for="s_suspended"> <code>suspended</code> — preserves data; users in this org cannot use it</label></p>
-      <p><input type="radio" id="s_deleted"   name="status" value="deleted"  {cd}> <label for="s_deleted">   <code>deleted</code> — soft delete, hidden from active list</label></p>
+      <p><input type="radio" id="s_suspended" name="status" value="suspended"{cs}> <label for="s_suspended"> <code>suspended</code> — recorded only; members keep their access</label></p>
+      <p><input type="radio" id="s_deleted"   name="status" value="deleted"  {cd}> <label for="s_deleted">   <code>deleted</code> — hidden from the list; data is kept</label></p>
     </fieldset>
     <p>
       <label for="reason">Reason (recorded in audit log)</label><br>
@@ -77,8 +79,8 @@ pub fn confirm_page(
     let title = format!("Confirm organization status: {}", org.slug);
     let warning = match (org.status == target, target) {
         (true,  _)                              => r##"<p class="muted">No change — current and target status are the same.</p>"##.to_owned(),
-        (false, OrganizationStatus::Suspended) => r##"<p role="status" class="critical"><span class="badge warn">caution</span> Suspending the organization makes it unreachable for its members. Existing tenant-level memberships are unaffected.</p>"##.to_owned(),
-        (false, OrganizationStatus::Deleted)   => r##"<p role="status" class="critical"><span class="badge critical">danger</span> Soft-deleting the organization hides it from the active list. Recovery requires manual SQL.</p>"##.to_owned(),
+        (false, OrganizationStatus::Suspended) => status_warning("warn", "caution", MessageKey::OrganizationSuspendWarning),
+        (false, OrganizationStatus::Deleted)   => status_warning("critical", "danger", MessageKey::OrganizationDeleteWarning),
         (false, OrganizationStatus::Active)    => String::new(),
     };
     let target_str = match target {
@@ -150,7 +152,7 @@ mod tests {
     #[test]
     fn confirm_warns_on_suspend() {
         let html = confirm_page(&p(), &o(), OrganizationStatus::Suspended, "off-boarding", "tok-1");
-        assert!(html.contains("unreachable for its members"));
+        assert!(html.contains("only records the status"));
     }
 
     #[test]

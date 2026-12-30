@@ -40,8 +40,8 @@ pub fn form_page(
     <fieldset>
       <legend>Target status</legend>
       <p><input type="radio" id="s_active"    name="status" value="active"   {ca}> <label for="s_active">    <code>active</code></label></p>
-      <p><input type="radio" id="s_suspended" name="status" value="suspended"{cs}> <label for="s_suspended"> <code>suspended</code> — preserves data; users in this org cannot use it</label></p>
-      <p><input type="radio" id="s_deleted"   name="status" value="deleted"  {cd}> <label for="s_deleted">   <code>deleted</code> — soft delete, hidden from active list</label></p>
+      <p><input type="radio" id="s_suspended" name="status" value="suspended"{cs}> <label for="s_suspended"> <code>suspended</code> — recorded only; members keep their access</label></p>
+      <p><input type="radio" id="s_deleted"   name="status" value="deleted"  {cd}> <label for="s_deleted">   <code>deleted</code> — hidden from the list; data is kept</label></p>
     </fieldset>
     <p>
       <label for="reason">Reason (recorded in audit log)</label><br>

@@ -411,6 +411,12 @@ pub enum MessageKey {
     /// Refusal of an assignment the person may not revoke.
     RoleRevokeRefused,
 
+    // ---- Tenancy console: what a change of status does, and does not ----
+    TenantSuspendWarning,
+    TenantDeleteWarning,
+    OrganizationSuspendWarning,
+    OrganizationDeleteWarning,
+
     // ---- RFC 109: audit log viewer (admin console, JA-only per ADR-013) ----
     AuditViewerPageTitle,
     AuditViewerSectionTitle,
@@ -1759,6 +1765,22 @@ fn lookup_admin(key: &MessageKey, locale: Locale) -> Option<&'static str> {
         RoleRevokeRefused => match locale {
             Locale::Ja => "この割り当ては解除できません。解除できるのは、ご自身が付与できるものだけです。",
             Locale::En => "You cannot revoke this assignment. You can revoke only what you could give yourself.",
+        },
+        TenantSuspendWarning => match locale {
+            Locale::Ja => "テナントを停止しても状態が記録されるだけで、サインインは止まりません。このテナントのユーザーを締め出すには、セッションを失効させ、各アプリケーション側でもブロックしてください。",
+            Locale::En => "Suspending the tenant only records the status. It does not stop sign-ins: to keep the users of this tenant out, revoke their sessions and block them in your applications.",
+        },
+        TenantDeleteWarning => match locale {
+            Locale::Ja => "テナントは一覧に表示されなくなります。データはすべて残り、サインインも止まりません。ユーザーを締め出すには、セッションを失効させ、各アプリケーション側でもブロックしてください。元に戻すには、このページで状態を active にします。一覧からは開けなくなるため、このページのアドレスを控えてください。",
+            Locale::En => "Deleting the tenant hides it from the list. All data is kept, and it does not stop sign-ins: to keep the users of this tenant out, revoke their sessions and block them in your applications. To restore the tenant, set its status to active on this page. Note the address: the list no longer links to it.",
+        },
+        OrganizationSuspendWarning => match locale {
+            Locale::Ja => "組織を停止しても状態が記録されるだけです。メンバーは、ロールで許可された操作を引き続き行えます。",
+            Locale::En => "Suspending the organization only records the status. Its members keep what their roles allow.",
+        },
+        OrganizationDeleteWarning => match locale {
+            Locale::Ja => "組織は一覧に表示されなくなります。データは残り、メンバーはロールで許可された操作を引き続き行えます。元に戻すには、このページで状態を active にします。一覧からは開けなくなるため、このページのアドレスを控えてください。",
+            Locale::En => "Deleting the organization hides it from the list. Its data is kept, and its members keep what their roles allow. To restore it, set its status to active on this page. Note the address: the list no longer links to it.",
         },
         TenantDeletionExecuteConfirm => match locale {
             Locale::Ja => "この削除を即時実行しますか? 取り消せません",

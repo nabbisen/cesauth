@@ -42,7 +42,7 @@ tenant.
 | `pending` | Created, not in use yet |
 | `active` | Normal |
 | `suspended` | New organizations and groups are refused. **Sign-in still works.** |
-| `deleted` | Hidden from lists. All data is kept. |
+| `deleted` | Hidden from lists. All data is kept. **Sign-in still works.** |
 
 ### Kinds of user
 

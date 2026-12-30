@@ -30,7 +30,9 @@ running Worker. "Read" means found in the source code but not exercised.
 | What happens | Basis | What you can do |
 |---|---|---|
 | **Suspending or deleting a tenant does not stop its users signing in.** | Tested for suspension | Also revoke their sessions, and block them in your applications. |
-| A user's status is not checked at `/authorize`, and there is no screen or API to disable a user. | Read | Delete the user, or revoke their sessions. |
+| A user's status is not checked at `/authorize`, and there is no screen or API to disable a user. | Read | Revoke their sessions and block them in your applications. |
+| **Deleting an account does not end its sessions or refresh tokens.** | Read | [End the sessions first](./expert/admin-operations.md#account-deletion). Refresh tokens can work until they expire. |
+| The status of an organization is only recorded. Its members keep what their roles allow. | Read | Remove their roles. |
 | Subscription changes need an existing subscription, but nothing creates one. | Read | Insert the row with SQL. |
 | Accepting an invitation makes the user a member of the tenant, but gives no permissions in it. | Read | [Assign a role](./expert/admin-operations.md#give-a-role) as well. |
 | A role with an end date does not limit someone who may give roles: they can give the same role again without one. | Read | When you end such access, also check the role assignments of that tenant's users. |

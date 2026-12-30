@@ -172,7 +172,7 @@ pub async fn get_handler<D>(req: Request, ctx: RouteContext<D>) -> Result<Respon
     let set_cookie = crate::csrf::set_cookie_header(&csrf_token);
 
     let body = match crate::routes::admin::console::render::render_body_with_nonce(|| {
-        confirm_page(principal.name.as_deref(), principal.role, &token, &csrf_token)
+        confirm_page(principal.name.as_deref(), principal.is_system_admin().then_some(principal.role), &token, &csrf_token)
     }) {
         Ok(b)  => b,
         Err(_) => {
@@ -243,9 +243,22 @@ pub async fn post_handler<D>(mut req: Request, ctx: RouteContext<D>) -> Result<R
 /// escape contract: `name` is operator-supplied at token-creation time
 /// (`POST /admin/console/tokens`'s `name` field) and `token` is the bearer
 /// itself, neither of which this function controls.
-fn confirm_page(name: Option<&str>, role: Role, token: &str, csrf: &str) -> String {
+///
+/// `role` is `None` for a token bound to a tenant user: it opens that
+/// tenant's area and not the operator console, and the token's own role
+/// decides nothing there, so naming either would mislead.
+fn confirm_page(name: Option<&str>, role: Option<Role>, token: &str, csrf: &str) -> String {
     let nonce = cesauth_frontend::render_nonce();
-    let who = name.unwrap_or("(no label)");
+    let who = cesauth_frontend::escape(name.unwrap_or("(no label)"));
+    let (heading, identity) = match role {
+        Some(role) => ("オペレーターコンソールへのサインイン", format!(
+            "次の権限でサインインしようとしています — <strong>{who}</strong>\n    （ロール: <strong>{}</strong>）。",
+            cesauth_frontend::escape(role.label()),
+        )),
+        None => ("テナント管理画面へのサインイン", format!(
+            "<strong>{who}</strong> としてサインインしようとしています。\n    できる操作は、テナント内で付与されたロールで決まります。",
+        )),
+    };
     format!(
         r#"<!doctype html>
 <html lang="ja">
@@ -257,10 +270,9 @@ fn confirm_page(name: Option<&str>, role: Role, token: &str, csrf: &str) -> Stri
          button{{padding:.5rem 1rem;margin-top:1rem}}</style>
 </head>
 <body>
-  <h1>オペレーターコンソールへのサインイン</h1>
+  <h1>{heading}</h1>
   <p class="identity">
-    次の権限でサインインしようとしています — <strong>{who}</strong>
-    （ロール: <strong>{role}</strong>）。
+    {identity}
   </p>
   <p>このリンクを自分で開いた場合のみ、続行してください。</p>
   <form method="POST" action="/admin/login">
@@ -271,8 +283,6 @@ fn confirm_page(name: Option<&str>, role: Role, token: &str, csrf: &str) -> Stri
 </body>
 </html>"#,
         nonce = nonce,
-        who   = cesauth_frontend::escape(who),
-        role  = cesauth_frontend::escape(role.label()),
         token = cesauth_frontend::escape(token),
         csrf  = cesauth_frontend::escape(csrf),
     )
@@ -300,14 +310,14 @@ fn login_form_response() -> Result<Response> {
 <html lang="ja">
 <head>
   <meta charset="utf-8"/>
-  <title>cesauth オペレーターログイン</title>
+  <title>cesauth 管理者ログイン</title>
   <style nonce="{nonce}">body{{font-family:sans-serif;padding:2rem;max-width:400px}}
          label{{display:block;margin-bottom:.4rem}}
          input{{width:100%;padding:.4rem;box-sizing:border-box;margin-bottom:1rem}}
          button{{padding:.5rem 1rem}}</style>
 </head>
 <body>
-  <h1>オペレーターログイン</h1>
+  <h1>管理者ログイン</h1>
   <form method="GET" action="/admin/login">
     <label for="tok">管理者トークン</label>
     <input id="tok" name="token" type="password" required
@@ -374,7 +384,7 @@ mod tests {
     /// present somewhere in a hidden field.
     #[test]
     fn confirm_page_names_the_identity_being_assumed() {
-        let html = confirm_page(Some("ops-rotation"), Role::Operations, "tok-1", "csrf-1");
+        let html = confirm_page(Some("ops-rotation"), Some(Role::Operations), "tok-1", "csrf-1");
         assert!(html.contains("ops-rotation"),
             "the token's label must be visible to the operator: {html}");
         assert!(html.contains("Operations admin"),
@@ -383,9 +393,17 @@ mod tests {
 
     #[test]
     fn confirm_page_falls_back_when_the_token_has_no_label() {
-        let html = confirm_page(None, Role::Super, "tok-1", "csrf-1");
+        let html = confirm_page(None, Some(Role::Super), "tok-1", "csrf-1");
         assert!(html.contains("(no label)"));
         assert!(html.contains("Super admin"));
+    }
+
+    #[test]
+    fn a_tenant_users_token_is_not_said_to_open_the_operator_console() {
+        let html = confirm_page(Some("acme-admin"), None, "tok-1", "csrf-1");
+        assert!(html.contains("acme-admin"));
+        assert!(html.contains("テナント管理画面"));
+        assert!(!html.contains("オペレーターコンソール"), "{html}");
     }
 
     /// The hidden `token` and `csrf` fields are what `POST /admin/login`
@@ -393,7 +411,7 @@ mod tests {
     /// mentions the values somewhere.
     #[test]
     fn confirm_page_carries_the_bearer_and_csrf_as_hidden_fields() {
-        let html = confirm_page(Some("x"), Role::ReadOnly, "the-bearer-token", "the-csrf-token");
+        let html = confirm_page(Some("x"), Some(Role::ReadOnly), "the-bearer-token", "the-csrf-token");
         assert!(html.contains(r#"name="token" value="the-bearer-token""#));
         assert!(html.contains(r#"name="csrf" value="the-csrf-token""#));
         assert!(html.contains(r#"action="/admin/login""#));
@@ -406,7 +424,7 @@ mod tests {
     #[test]
     fn confirm_page_escapes_the_operator_supplied_label() {
         let html = confirm_page(
-            Some(r#"evil" onmouseover="alert(1)"#), Role::Operations, "tok-1", "csrf-1",
+            Some(r#"evil" onmouseover="alert(1)"#), Some(Role::Operations), "tok-1", "csrf-1",
         );
         assert!(!html.contains(r#"evil" onmouseover"#),
             "the raw quote must not survive into the attribute or text: {html}");
@@ -416,7 +434,7 @@ mod tests {
     #[test]
     fn confirm_page_escapes_the_token_and_csrf_fields() {
         let html = confirm_page(
-            Some("x"), Role::ReadOnly,
+            Some("x"), Some(Role::ReadOnly),
             r#"tok"><script>alert(1)</script>"#,
             r#"csrf"><script>alert(2)</script>"#,
         );
