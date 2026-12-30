@@ -25,7 +25,7 @@ Version numbers after the next release are a plan, not a promise.
 
 | Release | Level | Content |
 |---|---|---|
-| 0.113.0 | minor | **Finish the tenancy console** ([RFC 189](rfcs/proposed/189-finish-the-tenancy-console.md)). Links to forms open on the first click, the tenant page shows the tenant, lists are complete, the overview adds up, and no failed read looks like a fact. |
+| 0.113.0 | minor | **Finish the tenancy console** ([RFC 189](rfcs/accepted/189-finish-the-tenancy-console.md)). Links to forms open on the first click, the tenant page shows the tenant, lists are complete, the overview adds up, and no failed read looks like a fact. |
 | after 0.113.0 | minor | **Ending access really ends it.** Deleting a user, suspending a tenant and retiring a key take effect at once; `allowed_scopes`, session limits and the end date of a role are enforced. See [Known limitations](docs/src/known-limitations.md). |
 | after 0.113.0 | minor | **The remaining known limitations**: "Verify now" after retention, invitations and roles, subscriptions for new tenants (with the number per plan), `cesauth-migrate import`, and the status of the repair job. |
 | RFC first | minor | **`ed25519-dalek` 2 → 3**, the real fix for RUSTSEC-2026-0620. It moves nine crates and reaches the audit chain, TOTP, PKCE and passkeys, so it needs its own test plan. |

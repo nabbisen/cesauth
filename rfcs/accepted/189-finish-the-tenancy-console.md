@@ -1,6 +1,6 @@
 # RFC 189 — Finish the tenancy console
 
-**Status.** Proposed, 2026-12-30. The owner decided on 2026-11-23 that the
+**Status.** Accepted by the owner, 2026-12-30. The owner decided on 2026-11-23 that the
 console is to be finished; this RFC says what "finished" means and how.
 **Tier.** P1 for §3.1, P2 for the rest. **Size.** Medium, in five slices.
 **Release.** 0.113.0, minor. No migration.

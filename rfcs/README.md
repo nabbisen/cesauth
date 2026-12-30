@@ -52,6 +52,7 @@ P0 or P1 needs at least `observed`. Older RFCs often have none.
 | [176](./accepted/176-the-ui-is-measurably-hostile-to-older-eyes.md) | The UI is measurably hard for older eyes, and the a11y gate cannot see it | §6.2 and §6.3, text sizes and control heights |
 | [177](./accepted/177-the-security-centre-leads-with-account-deletion.md) | The security centre leads with account deletion, and other things only the running screens show | §4.4, adding a passkey in the browser |
 | [185](./accepted/185-multilanguage-is-required-and-the-csr-app-has-no-locale-at-all.md) | Multilanguage is required, and the CSR app has no locale input at all | The server-rendered pages |
+| [189](./accepted/189-finish-the-tenancy-console.md) | Finish the tenancy console | All of it, planned for 0.113.0 |
 
 ## Proposed
 
@@ -71,7 +72,6 @@ where `Tier` and `Category` are defined as well. RFC 116 did not reach
 | [123](./proposed/123-audit-event-completeness.md) | Audit event completeness for privileged operations |
 | [124](./proposed/124-formal-methods-pilot.md) | Lightweight model-checking pilot (TLA+ on the refresh-token family lifecycle) |
 | [144](./proposed/144-introspection-reveals-family-existence.md) | Introspection reveals that a token family exists |
-| [189](./proposed/189-finish-the-tenancy-console.md) | Finish the tenancy console |
 
 ## Archive
 

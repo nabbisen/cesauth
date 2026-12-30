@@ -1,8 +1,8 @@
 # 0.113.0 handoff: finish the tenancy console
 
-**Governing RFC.** [RFC 189](../../proposed/189-finish-the-tenancy-console.md).
-**Start when it is in `rfcs/accepted/`**, not before. Its §3 is decided; a
-question about it goes to the architect.
+**Governing RFC.** [RFC 189](../../accepted/189-finish-the-tenancy-console.md).
+Accepted on 2026-12-30, so work can start. Its §3 is decided; a question about
+it goes to the architect.
 **Level.** Minor. **No migration.** **Baseline.** Tag `0.112.0`.
 
 **Order: A, B, C, D, E.** One commit series per slice, pushed when its CI is
