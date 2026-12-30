@@ -21,8 +21,8 @@ membership change vs. access outcome.
 
 ## 2. Motivation
 
-Session expiry is two interacting clocks (idle 30 min, absolute 8 h —
-NIST 800-63B §4.1.3) plus explicit revocation, with four distinct
+Session expiry is two interacting clocks (idle 30 min, absolute 24 h by
+default, RFC 190 §5) plus explicit revocation, with four distinct
 terminal statuses that drive different audit events. The status a
 caller observes depends on operation order and clock advancement —
 classic state-machine territory. Hand-written tests cover the obvious

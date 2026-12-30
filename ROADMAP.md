@@ -26,9 +26,9 @@ Version numbers after the next release are a plan, not a promise.
 | Release | Level | Content |
 |---|---|---|
 | 0.113.0 | minor | **Finish the tenancy console** ([RFC 189](rfcs/accepted/189-finish-the-tenancy-console.md)). Links to forms open on the first click, the tenant page shows the tenant, lists are complete, the overview adds up, and no failed read looks like a fact. |
-| after 0.113.0 | minor | **Three lost requirements** ([RFC 190](rfcs/proposed/190-requirements-the-code-does-not-meet.md), waits for the owner): roles reach into organizations and groups, a passkey needs a PIN or fingerprint, and audit events name their request and are not lost silently. |
-| after 0.113.0 | minor | **Ending access really ends it.** Deleting a user, suspending a tenant and retiring a key take effect at once; `allowed_scopes`, session limits and the end date of a role are enforced. See [Known limitations](docs/src/known-limitations.md). |
-| after 0.113.0 | minor | **The remaining known limitations**: "Verify now" after retention, invitations and roles, subscriptions for new tenants (with the number per plan), `cesauth-migrate import`, and the status of the repair job. |
+| 0.114.0 | minor | **Requirements that were lost** ([RFC 190](rfcs/accepted/190-requirements-the-code-does-not-meet.md)): roles reach into organizations and groups, a passkey needs a PIN or fingerprint, audit events name their request and are not lost silently, and a session lasts 24 hours by default. |
+| after 0.114.0 | minor | **Ending access really ends it.** Deleting a user, suspending a tenant and retiring a key take effect at once; `allowed_scopes`, session limits and the end date of a role are enforced. See [Known limitations](docs/src/known-limitations.md). |
+| after 0.114.0 | minor | **The remaining known limitations**: "Verify now" after retention, invitations and roles, subscriptions for new tenants (with the number per plan), `cesauth-migrate import`, and the status of the repair job. |
 | RFC first | minor | **`ed25519-dalek` 2 → 3**, the real fix for RUSTSEC-2026-0620. It moves nine crates and reaches the audit chain, TOTP, PKCE and passkeys, so it needs its own test plan. |
 | RFC first | — | **The changelog does two jobs.** About 40% of it is release evidence. Give that a tracked place of its own and keep `CHANGELOG.md` to what changed for users. |
 | RFC 131 §0 | minor | **Cost, alerts, safety and config screens.** They exist but say "not implemented". Slices 3–6; the old templates go when a screen replaces them. |

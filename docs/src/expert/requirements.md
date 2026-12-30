@@ -39,7 +39,7 @@ in the same commit.
 | One tenant can be stopped without touching the others | Partly | The same gap |
 | A tenant has its own sign-in rules: allowed methods, required second factor | Not met | Nothing exists. Settings are for the whole deployment. |
 | A tenant has its own name and look on the sign-in pages | Not met | Nothing exists |
-| An organization has its own administrators, limited to it | **Not met** | The role can be assigned but gives no rights. [RFC 190](https://github.com/nabbisen/cesauth/blob/main/rfcs/proposed/190-requirements-the-code-does-not-meet.md) |
+| An organization has its own administrators, limited to it | **Not met** | The role can be assigned but gives no rights. [RFC 190](https://github.com/nabbisen/cesauth/blob/main/rfcs/accepted/190-requirements-the-code-does-not-meet.md) |
 | Organizations and groups can be nested later without a new schema | Met | The parent columns exist and are not used |
 | Groups are deleted by marking them, never by removing the row | Met | |
 | References across tenants are refused by the database | Not checked | |
@@ -61,7 +61,7 @@ in the same commit.
 | Requirement | State | Note |
 |---|---|---|
 | Everything is refused unless a role allows it | Met | |
-| Scopes go from wide to narrow: system, tenant, organization, group, user. **A role covers its scope and everything inside it.** | **Not met** | Only `system` reaches down. The rest match exactly one thing. [RFC 190](https://github.com/nabbisen/cesauth/blob/main/rfcs/proposed/190-requirements-the-code-does-not-meet.md) |
+| Scopes go from wide to narrow: system, tenant, organization, group, user. **A role covers its scope and everything inside it.** | **Not met** | Only `system` reaches down. The rest match exactly one thing. [RFC 190](https://github.com/nabbisen/cesauth/blob/main/rfcs/accepted/190-requirements-the-code-does-not-meet.md) |
 | One function decides, and no route decides for itself | Changed | Two systems: `check_permission` in the tenant area, `role_allows` for admin tokens. See [Security model](./security.md#two-authorization-systems). |
 | The question is asked for the thing that is changed | **Not met** | All 18 checks ask about the tenant. RFC 190 |
 | Permissions are defined in one place | Met | `PermissionCatalog`, with a test against the database |
@@ -85,7 +85,7 @@ in the same commit.
 | Authorization code with PKCE is the only flow | Met | |
 | A refresh token that comes back a second time ends its whole family | Met | [ADR-011](./adr/011-refresh-token-reuse-hardening.md) |
 | 30 minutes without use end a session, checked on every request | Partly | Not at `/authorize` |
-| A session ends after 8 hours at the latest | **Open** | The code and [ADR-012](./adr/012-sessions.md) say 7 days. The owner decides; see RFC 190, §6. |
+| A session ends after 24 hours at the latest, unless configured otherwise | **Not met** | The default is still 7 days. The owner replaced the earlier 8 hours on 2026-12-30; RFC 190, §5. |
 | An application can ask only about its own tokens at `/introspect` | Changed | Only if its `audience` is set ([ADR-014](./adr/014-token-introspection.md)) |
 | A client gets only the scopes it was registered with | Not met | [Not enforced](../known-limitations.md#tokens-and-sessions) |
 

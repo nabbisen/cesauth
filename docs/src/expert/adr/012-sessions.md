@@ -2,6 +2,9 @@
 
 **Status**: **Accepted (v0.35.0)**.
 
+> **Since then (2026-12-30).** The owner decided on 24 hours instead of 7 days
+> as the default absolute lifetime. Not released yet; RFC 190, §5.
+>
 > **Since then (2026-12-29).** `last_seen_at` is not stored in D1. See
 > [Sessions](../sessions.md).
 

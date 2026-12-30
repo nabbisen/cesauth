@@ -6,7 +6,7 @@
 
 > **Since then (2026-12-30).** The columns and types exist, but nothing sets
 > the id: `request_id` is empty in every log line and audit row. RFC 190
-> proposes to finish it.
+> finishes it, planned for 0.114.0.
 
 ## Context
 
