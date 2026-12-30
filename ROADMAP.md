@@ -33,6 +33,8 @@ Version numbers after the next release are a plan, not a promise.
 | RFC first | — | **The changelog does two jobs.** About 40% of it is release evidence. Give that a tracked place of its own and keep `CHANGELOG.md` to what changed for users. |
 | RFC 131 §0 | minor | **Cost, alerts, safety and config screens.** They exist but say "not implemented". Slices 3–6; the old templates go when a screen replaces them. |
 | RFC 177 §4.4 | minor | **Adding a passkey in the browser.** The routes exist, but no page offers it. Decide the order of the sign-in choices at the same time. |
+| any release | patch | **Account deletion requests: a database failure says "not pending".** Cancel and execute answer every error with 409. |
+| any release | patch | **The tenant area's overview shows no plan** when the subscription is not active, although its limits still apply. |
 | any release | patch | **Show the message after an action.** `/me/…` pages store one, also for a failure, and nothing displays it. |
 | any release | minor | **Mail texts.** Say how long a code is valid and that it can be ignored. Give invitations their own text, with the tenant's name. |
 | any release | minor | **Deleting one's own account takes one click.** Ask for the address to be typed, as the design says. |
