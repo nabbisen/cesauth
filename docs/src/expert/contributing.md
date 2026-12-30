@@ -58,7 +58,7 @@ workflows that must start on such a push, and one of them checks that list.
 |---|---|
 | Those under `release` in the manifest | Every push to `main` |
 | `github-release.yml` | A version tag; it publishes the release page |
-| `fuzz.yml` | Weekly, and for pull requests that change the JWT parser |
+| `fuzz.yml` | Weekly, and for pull requests that change the JWT parser. `clippy.yml` checks on every push that its target compiles. |
 
 **CI reports; it does not block.** GitHub can only require checks for pull
 requests, and this project commits to `main` directly. So check what you

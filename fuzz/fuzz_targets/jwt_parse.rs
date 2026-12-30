@@ -73,6 +73,7 @@ fuzz_target!(|data: &[u8]| {
         "https://cesauth.fuzz.test",   // expected_iss
         "fuzz-client",                  // expected_aud
         9_999_999_999,                  // leeway_secs — huge; never expires
+        1_700_000_000,                  // now_unix — fixed, so a run repeats
     );
 
     // Also exercise verify_for_introspect (aud-relaxed path, RFC 009).
@@ -82,5 +83,6 @@ fuzz_target!(|data: &[u8]| {
         PUB_KEY,
         "https://cesauth.fuzz.test",
         9_999_999_999,
+        1_700_000_000,
     );
 });

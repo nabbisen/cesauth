@@ -41,3 +41,10 @@ jobs:
             -p cesauth-adapter-cloudflare \
             --all-targets \
             -- -D clippy::correctness
+
+      # The fuzz target is a workspace of its own, so nothing above compiles
+      # it, and fuzz.yml runs only weekly. 0.112.0 shipped with a target that
+      # no longer built. Checking needs no nightly and does not fuzz.
+      # Not `--locked`: git does not track fuzz/Cargo.lock.
+      - name: The fuzz target compiles
+        run: cargo check --manifest-path fuzz/Cargo.toml
