@@ -44,6 +44,7 @@ pub fn ConsoleOverview() -> impl IntoView {
                     <li><a href="/admin/console/audit">{lookup(MessageKey::AuditViewerPageTitle, locale)}</a></li>
                     <li><a href="/admin/console/safety">{lookup(MessageKey::ConsoleSafetyHeading, locale)}</a></li>
                     <li><a href="/admin/console/cost">{lookup(MessageKey::ConsoleCostPageTitle, locale)}</a></li>
+                    <li><a href="/admin/console/clients">{lookup(MessageKey::OidcClientsTitle, locale)}</a></li>
                     <li><a href="/admin/console/tokens">{lookup(MessageKey::TokensTitle, locale)}</a></li>
                     <li><a href="/admin/console/alerts">{lookup(MessageKey::ConsoleAlertsPageTitle, locale)}</a></li>
                     <li><a href="/admin/console/config">{lookup(MessageKey::ConfigTitle, locale)}</a></li>

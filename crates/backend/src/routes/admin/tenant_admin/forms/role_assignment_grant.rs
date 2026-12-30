@@ -28,6 +28,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup::{self, Refused};
 use crate::audit::{self, EventKind};
 use crate::routes::admin::auth;
 use crate::routes::admin::console::render;
@@ -62,10 +63,9 @@ async fn gate_and_load_user<D>(
         None    => return Ok(Err(Response::error("missing user id", 400)?)),
     };
     let users = CloudflareUserRepository::new(&ctx.env);
-    let user = match users.find_by_id(&uid).await {
-        Ok(Some(u)) => u,
-        Ok(None)    => return Ok(Err(Response::error("user not found", 404)?)),
-        Err(_)      => return Ok(Err(Response::error("storage error", 500)?)),
+    let user = match lookup::one(users.find_by_id(&uid).await, "user not found") {
+        Ok(v)  => v,
+        Err(r) => return Ok(Err(r.respond()?)),
     };
     if user.tenant_id != ctx_ta.tenant.id {
         return Ok(Err(Response::error(
@@ -194,8 +194,8 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     // about which scope a permission applies *at*, but granting
     // an org/group assignment that lives in a *different tenant*
     // would be a tenant-boundary violation.
-    if let Err(resp) = verify_scope_in_tenant(&ctx.env, &scope, &ctx_ta.tenant.id).await {
-        return Ok(resp);
+    if let Err(r) = verify_scope_in_tenant(&ctx.env, &scope, &ctx_ta.tenant.id).await {
+        return r.respond();
     }
 
     // Before the preview and before writing, which are this one path: only a
@@ -269,67 +269,49 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
         ctx_ta.tenant.slug, user.id))
 }
 
+/// Whether the target of `scope` belongs to this tenant: 403 when it is
+/// another's, 404 when there is none, 500 when it could not be read.
 pub(super) async fn verify_scope_in_tenant(
     env:       &worker::Env,
     scope:     &Scope,
     tenant_id: &str,
-) -> std::result::Result<(), Response> {
+) -> std::result::Result<(), Refused> {
+    let refuse = |status, message| Err(Refused { status, message, cause: None });
     match scope {
         Scope::Tenant { tenant_id: tid } => {
             // Already forced to this tenant by the build path; double-check.
             if tid != tenant_id {
-                return Err(Response::error(
-                    "scope tenant does not match URL tenant", 403)
-                    .unwrap_or_else(|_| Response::empty().unwrap()));
+                return refuse(403, "scope tenant does not match URL tenant");
             }
             Ok(())
         }
         Scope::Organization { organization_id } => {
             let orgs = CloudflareOrganizationRepository::new(env);
-            match orgs.get(organization_id).await {
-                Ok(Some(o)) if o.tenant_id == tenant_id => Ok(()),
-                Ok(Some(_)) => Err(Response::error(
-                    "scope organization belongs to a different tenant", 403)
-                    .unwrap_or_else(|_| Response::empty().unwrap())),
-                _ => Err(Response::error("scope organization not found", 404)
-                    .unwrap_or_else(|_| Response::empty().unwrap())),
+            let org = lookup::one(
+                orgs.get(organization_id).await, "scope organization not found")?;
+            if org.tenant_id != tenant_id {
+                return refuse(403, "scope organization belongs to a different tenant");
             }
+            Ok(())
         }
         Scope::Group { group_id } => {
             let groups = CloudflareGroupRepository::new(env);
-            match groups.get(group_id).await {
-                Ok(Some(g)) if g.tenant_id == tenant_id => Ok(()),
-                Ok(Some(g)) => {
-                    // Tenant-scoped group: verify via tenant_id;
-                    // org-scoped: cross-check the parent org's
-                    // tenant_id (already checked above through
-                    // Group.tenant_id which is denormalized).
-                    let _ = g; // group's tenant_id mismatch
-                    Err(Response::error(
-                        "scope group belongs to a different tenant", 403)
-                        .unwrap_or_else(|_| Response::empty().unwrap()))
-                }
-                _ => Err(Response::error("scope group not found", 404)
-                    .unwrap_or_else(|_| Response::empty().unwrap())),
+            let group = lookup::one(groups.get(group_id).await, "scope group not found")?;
+            if group.tenant_id != tenant_id {
+                return refuse(403, "scope group belongs to a different tenant");
             }
+            Ok(())
         }
         Scope::User { user_id } => {
             let users = CloudflareUserRepository::new(env);
-            match users.find_by_id(user_id).await {
-                Ok(Some(u)) if u.tenant_id == tenant_id => Ok(()),
-                Ok(Some(_)) => Err(Response::error(
-                    "scope user belongs to a different tenant", 403)
-                    .unwrap_or_else(|_| Response::empty().unwrap())),
-                _ => Err(Response::error("scope user not found", 404)
-                    .unwrap_or_else(|_| Response::empty().unwrap())),
+            let user = lookup::one(users.find_by_id(user_id).await, "scope user not found")?;
+            if user.tenant_id != tenant_id {
+                return refuse(403, "scope user belongs to a different tenant");
             }
+            Ok(())
         }
-        Scope::System => {
-            // Already rejected upstream — but if we ever reach
-            // here, treat it as a programmer error and refuse.
-            Err(Response::error("system scope not allowed", 403)
-                .unwrap_or_else(|_| Response::empty().unwrap()))
-        }
+        // Already rejected upstream. If it is ever reached, refuse.
+        Scope::System => refuse(403, "system scope not allowed"),
     }
 }
 

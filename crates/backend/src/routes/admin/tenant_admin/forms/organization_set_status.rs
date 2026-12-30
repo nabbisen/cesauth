@@ -9,6 +9,7 @@ use cesauth_frontend::tenant_admin::forms::organization_set_status::{form_page, 
 use time::OffsetDateTime;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::auth;
 use crate::routes::admin::console::render;
@@ -47,10 +48,9 @@ async fn gate_and_load<D>(
         None    => return Ok(Err(Response::error("missing organization id", 400)?)),
     };
     let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-    let org = match orgs.get(&oid).await {
-        Ok(Some(o)) => o,
-        Ok(None)    => return Ok(Err(Response::error("organization not found", 404)?)),
-        Err(_)      => return Ok(Err(Response::error("storage error", 500)?)),
+    let org = match lookup::one(orgs.get(&oid).await, "organization not found") {
+        Ok(v)  => v,
+        Err(r) => return Ok(Err(r.respond()?)),
     };
     if org.tenant_id != ctx_ta.tenant.id {
         return Ok(Err(Response::error("organization belongs to a different tenant", 403)?));

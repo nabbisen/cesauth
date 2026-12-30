@@ -118,6 +118,12 @@ fn for_each_key(mut f: impl FnMut(MessageKey)) {
         TenantDeletionNoPermissionNotice |
         RoleGrantRefused | RoleGrantNoneAvailable | RoleRevokeRefused |
         TenantSuspendWarning | TenantDeleteWarning | OrganizationSuspendWarning | OrganizationDeleteWarning |
+        SubscriptionStatusRecordedOnly | MembershipAddTwiceNote | MembershipRemoveNote | OrganizationLimitNote |
+        GroupLimitNote | OrganizationMembersAddedOnItsPage | GroupSlugUniqueInTenant | GroupSlugUniqueInOrganization |
+        NewTenantNoLimitsNote | OwnerKeptExistingHomeNotice | RoleGrantBuiltInOnlyNote | RoleExpiryPastNote |
+        RoleRevokeEffectNote | PlanUnchangedStillRecorded | TenantStatusUnchangedStillRecorded | PlanLimitDecreaseNote |
+        GroupDeleteWarning | TenantUserTokenRoleNote | TenantNotActiveNothingCreated |
+        SubscriptionHistoryNote |
         // RFC 109 — audit log viewer
         AuditViewerPageTitle | AuditViewerSectionTitle | AuditViewerSubjectLabel |
         AuditViewerEventLabel | AuditViewerEventAny | AuditViewerPeriodLabel |
@@ -134,7 +140,7 @@ fn for_each_key(mut f: impl FnMut(MessageKey)) {
         AuditViewerNoteFilterResidual | AuditViewerExportCapNote |
         // RFC 180 (R2b) — dormant CSR component chrome
         ActionBack | ActionCopy | ActionCopied | ActionSignOut |
-        PoweredBy | Privacy | Terms | Status |
+        PoweredBy | Status |
         EnvironmentProduction | EnvironmentStaging | EnvironmentLocal |
         OperatorDashboardTitle | OperatorConsoleBackLink | InvestigateTitle | OperationsTitle |
         ConfigTitle | TokensTitle | OidcClientsTitle |
@@ -278,6 +284,12 @@ fn for_each_key(mut f: impl FnMut(MessageKey)) {
         TenantDeletionNoPermissionNotice,
         RoleGrantRefused, RoleGrantNoneAvailable, RoleRevokeRefused,
         TenantSuspendWarning, TenantDeleteWarning, OrganizationSuspendWarning, OrganizationDeleteWarning,
+        SubscriptionStatusRecordedOnly, MembershipAddTwiceNote, MembershipRemoveNote, OrganizationLimitNote,
+        GroupLimitNote, OrganizationMembersAddedOnItsPage, GroupSlugUniqueInTenant, GroupSlugUniqueInOrganization,
+        NewTenantNoLimitsNote, OwnerKeptExistingHomeNotice, RoleGrantBuiltInOnlyNote, RoleExpiryPastNote,
+        RoleRevokeEffectNote, PlanUnchangedStillRecorded, TenantStatusUnchangedStillRecorded, PlanLimitDecreaseNote,
+        GroupDeleteWarning, TenantUserTokenRoleNote, TenantNotActiveNothingCreated,
+        SubscriptionHistoryNote,
         // RFC 109 — audit log viewer
         AuditViewerPageTitle, AuditViewerSectionTitle, AuditViewerSubjectLabel,
         AuditViewerEventLabel, AuditViewerEventAny, AuditViewerPeriodLabel,
@@ -293,7 +305,7 @@ fn for_each_key(mut f: impl FnMut(MessageKey)) {
         AuditViewerNoteFilterResidual, AuditViewerExportCapNote,
         // RFC 180 (R2b)
         ActionBack, ActionCopy, ActionCopied, ActionSignOut,
-        PoweredBy, Privacy, Terms, Status,
+        PoweredBy, Status,
         EnvironmentProduction, EnvironmentStaging, EnvironmentLocal,
         OperatorDashboardTitle, OperatorConsoleBackLink, InvestigateTitle, OperationsTitle,
         ConfigTitle, TokensTitle, OidcClientsTitle,

@@ -13,6 +13,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::console::render;
 use crate::routes::admin::tenancy_console::forms::common::{
@@ -30,18 +31,24 @@ pub async fn form<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
         return Response::error("not found", 404);
     };
     let tenants = CloudflareTenantRepository::new(&ctx.env);
-    let tenant = match tenants.get(&tid).await {
-        Ok(Some(t)) => t, _ => return Response::error("not found", 404),
+    let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let subs = CloudflareSubscriptionRepository::new(&ctx.env);
-    let current = match subs.current_for_tenant(&tid).await {
-        Ok(Some(s)) => s,
-        Ok(None)    => return Response::error("no subscription on file", 404),
-        Err(_)      => return Response::error("storage error", 500),
+    let current = match lookup::one(subs.current_for_tenant(&tid).await, "no subscription on file") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let plans = CloudflarePlanRepository::new(&ctx.env);
-    let current_plan = plans.get(&current.plan_id).await.ok().flatten();
-    let available = plans.list_active().await.unwrap_or_default();
+    let current_plan = match lookup::read(plans.get(&current.plan_id).await) {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
+    let available = match lookup::read(plans.list_active().await) {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| form_page(
         &principal, &tenant.id, &tenant.slug, &current,
@@ -67,20 +74,26 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     let plan_id = form.get("plan_id").cloned().unwrap_or_default();
 
     let tenants = CloudflareTenantRepository::new(&ctx.env);
-    let tenant = match tenants.get(&tid).await {
-        Ok(Some(t)) => t, _ => return Response::error("not found", 404),
+    let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let subs = CloudflareSubscriptionRepository::new(&ctx.env);
     let plans = CloudflarePlanRepository::new(&ctx.env);
-    let current = match subs.current_for_tenant(&tid).await {
-        Ok(Some(s)) => s,
-        Ok(None)    => return Response::error("no subscription on file", 404),
-        Err(_)      => return Response::error("storage error", 500),
+    let current = match lookup::one(subs.current_for_tenant(&tid).await, "no subscription on file") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
-    let current_plan = plans.get(&current.plan_id).await.ok().flatten();
+    let current_plan = match lookup::read(plans.get(&current.plan_id).await) {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
 
     if plan_id.trim().is_empty() {
-        let available = plans.list_active().await.unwrap_or_default();
+        let available = match lookup::read(plans.list_active().await) {
+            Ok(v)  => v,
+            Err(r) => return r.respond(),
+        };
         let (csrf_token, csrf_cookie) = mint_csrf()?;
         let mut resp = render::html_response(|| form_page(
             &principal, &tenant.id, &tenant.slug, &current,
@@ -91,10 +104,17 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
         return Ok(resp);
     }
 
-    let target_plan = match plans.get(&plan_id).await.ok().flatten() {
+    let found = match lookup::read(plans.get(&plan_id).await) {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
+    let target_plan = match found {
         Some(p) => p,
         None => {
-            let available = plans.list_active().await.unwrap_or_default();
+            let available = match lookup::read(plans.list_active().await) {
+                Ok(v)  => v,
+                Err(r) => return r.respond(),
+            };
             let (csrf_token, csrf_cookie) = mint_csrf()?;
             let mut resp = render::html_response(|| form_page(
                 &principal, &tenant.id, &tenant.slug, &current,
@@ -116,7 +136,10 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     }
 
     if !target_plan.active {
-        let available = plans.list_active().await.unwrap_or_default();
+        let available = match lookup::read(plans.list_active().await) {
+            Ok(v)  => v,
+            Err(r) => return r.respond(),
+        };
         let (csrf_token, csrf_cookie) = mint_csrf()?;
         let mut resp = render::html_response(|| form_page(
             &principal, &tenant.id, &tenant.slug, &current,

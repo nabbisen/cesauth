@@ -16,6 +16,7 @@ const SYSTEM_GATES: &[&str] = &[
     "operator_json_api::shell(",
     "operator_json_api::resolve_admin(",
     "require_manage(",
+    "require_view(",
     "require_token_mint(",
     "require(AdminAction::",
 ];
@@ -160,7 +161,10 @@ fn each_helper_reaches_the_gate() {
     for (file, function, call) in [
         ("routes/admin/operator_json_api.rs", "resolve_admin", "auth::resolve_system_admin("),
         ("routes/admin/operator_json_api.rs", "shell", "resolve_admin("),
-        ("routes/admin/tenancy_console/forms/common.rs", "require_manage", "auth::resolve_system_admin("),
+        ("routes/admin/tenancy_console/forms/common.rs", "require_manage", "require(req, env, AdminAction::ManageTenancy)"),
+        ("routes/admin/tenancy_console/forms/common.rs", "require_view", "require(req, env, AdminAction::ViewTenancy)"),
+        ("routes/admin/tenancy_console/forms/common.rs", "require", "auth::resolve_system_admin("),
+        ("routes/admin/tenancy_console/forms/common.rs", "require", "auth::ensure_role_allows(&principal, action)"),
         ("routes/admin/tenancy_console/forms/token_mint.rs", "require_token_mint", "auth::resolve_system_admin("),
         ("routes/api_v1/auth.rs", "require", "auth::resolve_system_admin("),
         ("routes/admin/auth.rs", "resolve_system_admin", "system_only("),
@@ -207,6 +211,27 @@ fn only_the_tenant_area_accepts_a_tenant_token() {
                 .contains(&rel.as_str())))
         .collect();
     assert!(stray.is_empty(), "resolve_any_admin used outside the tenant area: {stray:?}");
+}
+
+/// RFC 189 §3.2. Every role may view today, so no request can tell these
+/// routes from ones that only check who the caller is.
+#[test]
+fn every_route_that_returns_tenancy_data_checks_view_tenancy() {
+    let reads = [
+        "/admin/tenancy.json",
+        "/admin/tenancy/tenants.json",
+        "/admin/tenancy/tenants/:tid/detail.json",
+        "/admin/tenancy/tenants/:tid/subscription/history",
+        "/admin/tenancy/organizations/:oid",
+        "/admin/tenancy/users/:uid/role_assignments",
+    ];
+    let routes = registered_routes();
+    for path in reads {
+        let route = routes.iter().find(|r| r.method == "get" && r.path == path)
+            .unwrap_or_else(|| panic!("no registered route: get {path}"));
+        let (file, body) = handler_body(&route.handler);
+        assert!(body.contains("require_view("), "{file}: get {path} does not call require_view");
+    }
 }
 
 /// Whether `name` in `source`, directly or through functions of the same

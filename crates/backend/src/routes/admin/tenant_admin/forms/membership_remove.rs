@@ -15,6 +15,7 @@ use cesauth_core::tenancy::types::GroupParent;
 use cesauth_frontend::tenant_admin::forms::membership_remove as ui;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::auth;
 use crate::routes::admin::console::render;
@@ -131,9 +132,9 @@ async fn gate_for_org<D>(
         None    => return Ok(Err(Response::error("missing user id", 400)?)),
     };
     let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-    let org = match orgs.get(&oid).await {
-        Ok(Some(o)) => o,
-        _ => return Ok(Err(Response::error("organization not found", 404)?)),
+    let org = match lookup::one(orgs.get(&oid).await, "organization not found") {
+        Ok(v)  => v,
+        Err(r) => return Ok(Err(r.respond()?)),
     };
     if org.tenant_id != ctx_ta.tenant.id {
         return Ok(Err(Response::error(
@@ -220,9 +221,9 @@ async fn gate_for_group<D>(
         None    => return Ok(Err(Response::error("missing user id", 400)?)),
     };
     let groups = CloudflareGroupRepository::new(&ctx.env);
-    let group = match groups.get(&gid).await {
-        Ok(Some(g)) => g,
-        _ => return Ok(Err(Response::error("group not found", 404)?)),
+    let group = match lookup::one(groups.get(&gid).await, "group not found") {
+        Ok(v)  => v,
+        Err(r) => return Ok(Err(r.respond()?)),
     };
     if group.tenant_id != ctx_ta.tenant.id {
         return Ok(Err(Response::error(

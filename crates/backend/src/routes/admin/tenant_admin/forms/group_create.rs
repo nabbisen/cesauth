@@ -10,6 +10,7 @@ use cesauth_frontend::tenant_admin::forms::group_create::group_create_form;
 use time::OffsetDateTime;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::auth;
 use crate::routes::admin::console::render;
@@ -17,6 +18,7 @@ use crate::routes::admin::tenancy_console::forms::common::{
     attach_csrf_cookie, mint_csrf, parse_form, redirect_303, verify_csrf,
 };
 use crate::routes::admin::tenant_admin::gate;
+use crate::routes::api_v1::quota;
 
 async fn gate_and_load_org<D>(
     req: &Request,
@@ -44,10 +46,9 @@ async fn gate_and_load_org<D>(
         None    => return Ok(Err(Response::error("missing organization id", 400)?)),
     };
     let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-    let org = match orgs.get(&oid).await {
-        Ok(Some(o)) => o,
-        Ok(None)    => return Ok(Err(Response::error("organization not found", 404)?)),
-        Err(_)      => return Ok(Err(Response::error("storage error", 500)?)),
+    let org = match lookup::one(orgs.get(&oid).await, "organization not found") {
+        Ok(v)  => v,
+        Err(r) => return Ok(Err(r.respond()?)),
     };
     if org.tenant_id != ctx_ta.tenant.id {
         return Ok(Err(Response::error("organization belongs to a different tenant", 403)?));
@@ -75,7 +76,7 @@ pub async fn form<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
 pub async fn form_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     let _ctx_ta = match super::super::json_api::resolve_ctx(&req, &ctx).await? {
         Ok(c)  => c,
-        Err(_) => return Response::error("Unauthorized", 401),
+        Err(r) => return super::super::json_api::refusal(r),
     };
     super::super::json_api::csrf_json()
 }
@@ -99,6 +100,28 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
         let mut resp = render::html_response(|| group_create_form(
             &ctx_ta.principal, &ctx_ta.tenant, &org, &slug, &display_name,
             Some("Slug and display name are required"), &csrf_token,
+        ))?;
+        attach_csrf_cookie(&mut resp, &csrf_cookie);
+        return Ok(resp);
+    }
+
+    // Plan-quota: max_groups, counted across the whole tenant. Same
+    // enforcement as the system-admin path.
+    let tenant_id = &ctx_ta.tenant.id;
+    let current = match lookup::read(quota::count_groups(&ctx.env, tenant_id).await) {
+        Ok(n)  => n,
+        Err(r) => return r.respond(),
+    };
+    let checked = quota::check_quota(&ctx.env, tenant_id, "max_groups", current).await;
+    let outcome = match lookup::read(checked) {
+        Ok(o)  => o,
+        Err(r) => return r.respond(),
+    };
+    if quota::into_response_if_exceeded(outcome).is_some() {
+        let (csrf_token, csrf_cookie) = mint_csrf()?;
+        let mut resp = render::html_response(|| group_create_form(
+            &ctx_ta.principal, &ctx_ta.tenant, &org, &slug, &display_name,
+            Some("Quota exceeded — this tenant's plan does not allow more groups"), &csrf_token,
         ))?;
         attach_csrf_cookie(&mut resp, &csrf_cookie);
         return Ok(resp);

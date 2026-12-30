@@ -17,6 +17,7 @@ use cesauth_core::ports::repo::UserRepository;
 use cesauth_frontend::tenant_admin::{role_assignments_page, TenantUserRoleAssignmentsInput};
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::routes::admin::console::render;
 use crate::routes::admin::tenant_admin::{gate, json_api};
 
@@ -36,17 +37,19 @@ pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
         None    => return Response::error("missing user id", 400),
     };
     let users = CloudflareUserRepository::new(&ctx.env);
-    let user = match users.find_by_id(&uid).await {
-        Ok(Some(u)) => u,
-        Ok(None)    => return Response::error("user not found", 404),
-        Err(_)      => return Response::error("storage error", 500),
+    let user = match lookup::one(users.find_by_id(&uid).await, "user not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     if user.tenant_id != ctx_ta.tenant.id {
         return Response::error("user belongs to a different tenant", 403);
     }
 
     let assignments_repo = CloudflareRoleAssignmentRepository::new(&ctx.env);
-    let assignments = assignments_repo.list_for_user(&user.id).await.unwrap_or_default();
+    let assignments = match lookup::read(assignments_repo.list_for_user(&user.id).await) {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
 
     // Bulk-resolve (id, slug, display_name) for every distinct role_id
     // referenced, same shape `role_assignment_revoke.rs`'s one-off
@@ -57,12 +60,18 @@ pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     let mut role_labels: Vec<(String, String, String)> = Vec::new();
     for a in &assignments {
         if !seen.insert(a.role_id.clone()) { continue; }
-        if let Ok(Some(r)) = roles_repo.get(&a.role_id).await {
-            role_labels.push((r.id, r.slug, r.display_name));
+        match lookup::read(roles_repo.get(&a.role_id).await) {
+            Ok(Some(r)) => role_labels.push((r.id, r.slug, r.display_name)),
+            // An assignment can outlive its role; the page shows the id.
+            Ok(None)    => {}
+            Err(r)      => return r.respond(),
         }
     }
 
-    let aff = gate::build_affordances(&ctx_ta, &ctx).await?;
+    let aff = match gate::build_affordances(&ctx_ta, &ctx).await {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
 
     let input = TenantUserRoleAssignmentsInput {
         subject_user: &user,

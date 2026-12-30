@@ -7,8 +7,9 @@ use worker::{Request, Response, Result};
 
 use crate::routes::admin::auth;
 
-/// Resolve the bearer + gate on `ManageTenancy`. Returns the
-/// principal on success, or a `Response` to short-circuit.
+/// Resolve the bearer + gate on `ManageTenancy`, for a route that
+/// changes tenancy data. Returns the principal on success, or a
+/// `Response` to short-circuit.
 ///
 /// Identical pattern to the 0.3.x admin console handlers; lifted
 /// here to keep each form handler ≤ 30 lines.
@@ -16,11 +17,27 @@ pub async fn require_manage(
     req: &Request,
     env: &worker::Env,
 ) -> Result<std::result::Result<AdminPrincipal, Response>> {
+    require(req, env, AdminAction::ManageTenancy).await
+}
+
+/// The same gate on `ViewTenancy`, for a `GET` that returns tenancy data.
+pub async fn require_view(
+    req: &Request,
+    env: &worker::Env,
+) -> Result<std::result::Result<AdminPrincipal, Response>> {
+    require(req, env, AdminAction::ViewTenancy).await
+}
+
+async fn require(
+    req:    &Request,
+    env:    &worker::Env,
+    action: AdminAction,
+) -> Result<std::result::Result<AdminPrincipal, Response>> {
     let principal = match auth::resolve_system_admin(req, env).await? {
         Ok(p)    => p,
         Err(resp) => return Ok(Err(resp)),
     };
-    if let Err(resp) = auth::ensure_role_allows(&principal, AdminAction::ManageTenancy) {
+    if let Err(resp) = auth::ensure_role_allows(&principal, action) {
         return Ok(Err(resp));
     }
     Ok(Ok(principal))

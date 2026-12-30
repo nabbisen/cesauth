@@ -35,6 +35,8 @@
 use time::OffsetDateTime;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
+
 use cesauth_cf::ports::repo::{
     CloudflareDeletionRequestRepository, CloudflareInvitationRepository, CloudflareUserRepository,
 };
@@ -320,13 +322,19 @@ pub async fn admin_list<D>(req: Request, ctx: RouteContext<D>) -> Result<Respons
     ).await? { return Ok(r); }
 
     let del_repo = CloudflareDeletionRequestRepository::new(&ctx.env);
-    let requests = del_repo.list_pending_by_tenant(&ctx_ta.tenant.id).await.unwrap_or_default();
+    let requests = match lookup::read(del_repo.list_pending_by_tenant(&ctx_ta.tenant.id).await) {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
     let now = OffsetDateTime::now_utc().unix_timestamp();
 
     let csrf_token = crate::csrf::mint()
         .map_err(|_| worker::Error::RustError("csrf rng failed".into()))?;
 
-    let aff = gate::build_affordances(&ctx_ta, &ctx).await?;
+    let aff = match gate::build_affordances(&ctx_ta, &ctx).await {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
     let mut resp = render::html_response(|| cesauth_frontend::tenant_admin::deletions::deletion_requests_page(
         &ctx_ta.principal, &ctx_ta.tenant, &requests, now, &csrf_token, &aff,
     ))?;
@@ -381,9 +389,10 @@ pub async fn admin_cancel<D>(mut req: Request, ctx: RouteContext<D>) -> Result<R
     let del_repo = CloudflareDeletionRequestRepository::new(&ctx.env);
 
     // D8: validate the tenant before anything else.
-    let req_row = match del_repo.find_by_id(&request_id).await.ok().flatten() {
-        Some(r) if r.tenant_id == ctx_ta.tenant.id => r,
-        _ => return Response::error("not found", 404),
+    let req_row = match lookup::one(del_repo.find_by_id(&request_id).await, "not found") {
+        Ok(r) if r.tenant_id == ctx_ta.tenant.id => r,
+        Ok(_)  => return Response::error("not found", 404),
+        Err(r) => return r.respond(),
     };
 
     let now = OffsetDateTime::now_utc().unix_timestamp();
@@ -463,9 +472,10 @@ pub async fn admin_execute<D>(mut req: Request, ctx: RouteContext<D>) -> Result<
     let invitation_repo = CloudflareInvitationRepository::new(&ctx.env);
 
     // D8: validate the tenant before anything else.
-    let req_row = match del_repo.find_by_id(&request_id).await.ok().flatten() {
-        Some(r) if r.tenant_id == ctx_ta.tenant.id => r,
-        _ => return Response::error("not found", 404),
+    let req_row = match lookup::one(del_repo.find_by_id(&request_id).await, "not found") {
+        Ok(r) if r.tenant_id == ctx_ta.tenant.id => r,
+        Ok(_)  => return Response::error("not found", 404),
+        Err(r) => return r.respond(),
     };
 
     let now = OffsetDateTime::now_utc().unix_timestamp();

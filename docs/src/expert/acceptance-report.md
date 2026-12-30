@@ -96,7 +96,7 @@ This document traces each acceptance criterion from the SaaS extension specifica
 |---|---|---|
 | Main operations from admin console | ✅ | `/admin/console/*` (163 admin routes) |
 | Root cause from audit log | ✅ | Audit log search + filtered export (RFC 080) |
-| Tenant suspend / restore | ✅ | `tenancy_console/tenant_detail.rs::suspend/restore` (RFC 068) |
+| Tenant suspend / restore | ✅ | `tenancy_console/forms/tenant_set_status.rs` (preview, reason, confirm) |
 
 ---
 

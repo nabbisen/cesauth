@@ -79,8 +79,6 @@ the role is too low is **not** recorded.
 | `/admin/console/cost`, `/safety`, `/config`, `/alerts` | Placeholder: "not yet implemented" |
 | `/admin/tenancy/…` | [Tenants](./tenancy.md#the-tenancy-console) |
 
-The clients screen is not linked from the menu; type its address.
-
 The console is shown in the language of your browser, Japanese or English.
 Some screens are still only in Japanese.
 

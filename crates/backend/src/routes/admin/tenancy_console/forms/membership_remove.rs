@@ -14,6 +14,7 @@ use cesauth_core::tenancy::ports::{
 use cesauth_frontend::tenancy_console::forms::membership_remove as ui;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::console::render;
 use crate::routes::admin::tenancy_console::forms::common::{
@@ -38,8 +39,9 @@ pub async fn confirm_tenant<D>(req: Request, ctx: RouteContext<D>) -> Result<Res
         return Response::error("not found", 404);
     };
     let tenants = CloudflareTenantRepository::new(&ctx.env);
-    let tenant = match tenants.get(&tid).await {
-        Ok(Some(t)) => t, _ => return Response::error("not found", 404),
+    let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| ui::for_tenant(&principal, &tenant.id, &tenant.slug, &uid, "(unknown)", &csrf_token))?;
@@ -66,8 +68,9 @@ pub async fn submit_tenant<D>(mut req: Request, ctx: RouteContext<D>) -> Result<
     if !confirmed(&form) {
         // No confirm — bounce back to confirm page.
         let tenants = CloudflareTenantRepository::new(&ctx.env);
-        let tenant = match tenants.get(&tid).await {
-            Ok(Some(t)) => t, _ => return Response::error("not found", 404),
+        let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+            Ok(v)  => v,
+            Err(r) => return r.respond(),
         };
         let (csrf_token, csrf_cookie) = mint_csrf()?;
         let mut resp = render::html_response(|| ui::for_tenant(&principal, &tenant.id, &tenant.slug, &uid, "(unknown)", &csrf_token))?;
@@ -106,8 +109,9 @@ pub async fn confirm_org<D>(req: Request, ctx: RouteContext<D>) -> Result<Respon
         return Response::error("not found", 404);
     };
     let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-    let org = match orgs.get(&oid).await {
-        Ok(Some(o)) => o, _ => return Response::error("not found", 404),
+    let org = match lookup::one(orgs.get(&oid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| ui::for_organization(&principal, &org.id, &org.slug, &uid, "(unknown)", &csrf_token))?;
@@ -133,8 +137,9 @@ pub async fn submit_org<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Res
 
     if !confirmed(&form) {
         let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-        let org = match orgs.get(&oid).await {
-            Ok(Some(o)) => o, _ => return Response::error("not found", 404),
+        let org = match lookup::one(orgs.get(&oid).await, "not found") {
+            Ok(v)  => v,
+            Err(r) => return r.respond(),
         };
         let (csrf_token, csrf_cookie) = mint_csrf()?;
         let mut resp = render::html_response(|| ui::for_organization(&principal, &org.id, &org.slug, &uid, "(unknown)", &csrf_token))?;
@@ -173,8 +178,9 @@ pub async fn confirm_group<D>(req: Request, ctx: RouteContext<D>) -> Result<Resp
         return Response::error("not found", 404);
     };
     let groups = CloudflareGroupRepository::new(&ctx.env);
-    let group = match groups.get(&gid).await {
-        Ok(Some(g)) => g, _ => return Response::error("not found", 404),
+    let group = match lookup::one(groups.get(&gid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| ui::for_group(&principal, &group.id, &group.slug, &group.tenant_id, &uid, &csrf_token))?;
@@ -199,8 +205,9 @@ pub async fn submit_group<D>(mut req: Request, ctx: RouteContext<D>) -> Result<R
     }
 
     let groups = CloudflareGroupRepository::new(&ctx.env);
-    let group = match groups.get(&gid).await {
-        Ok(Some(g)) => g, _ => return Response::error("not found", 404),
+    let group = match lookup::one(groups.get(&gid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
 
     if !confirmed(&form) {

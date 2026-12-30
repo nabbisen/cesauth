@@ -25,6 +25,7 @@ use cesauth_frontend::tenancy_console::forms::membership_add as ui;
 use time::OffsetDateTime;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::console::render;
 use crate::routes::admin::tenancy_console::forms::common::{
@@ -45,8 +46,9 @@ pub async fn form_tenant<D>(req: Request, ctx: RouteContext<D>) -> Result<Respon
         return Response::error("not found", 404);
     };
     let tenants = CloudflareTenantRepository::new(&ctx.env);
-    let tenant = match tenants.get(&tid).await {
-        Ok(Some(t)) => t, _ => return Response::error("not found", 404),
+    let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| ui::for_tenant(&principal, &tenant.id, &tenant.slug, "", "", None, &csrf_token))?;
@@ -70,8 +72,9 @@ pub async fn submit_tenant<D>(mut req: Request, ctx: RouteContext<D>) -> Result<
     let role_str = form.get("role").cloned().unwrap_or_default();
 
     let tenants = CloudflareTenantRepository::new(&ctx.env);
-    let tenant = match tenants.get(&tid).await {
-        Ok(Some(t)) => t, _ => return Response::error("not found", 404),
+    let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
 
     let role = match role_str.as_str() {
@@ -144,8 +147,9 @@ pub async fn form_org<D>(req: Request, ctx: RouteContext<D>) -> Result<Response>
         return Response::error("not found", 404);
     };
     let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-    let org = match orgs.get(&oid).await {
-        Ok(Some(o)) => o, _ => return Response::error("not found", 404),
+    let org = match lookup::one(orgs.get(&oid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| ui::for_organization(&principal, &org.id, &org.slug, "", "", None, &csrf_token))?;
@@ -169,8 +173,9 @@ pub async fn submit_org<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Res
     let role_str = form.get("role").cloned().unwrap_or_default();
 
     let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-    let org = match orgs.get(&oid).await {
-        Ok(Some(o)) => o, _ => return Response::error("not found", 404),
+    let org = match lookup::one(orgs.get(&oid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
 
     let role = match role_str.as_str() {
@@ -242,8 +247,9 @@ pub async fn form_group<D>(req: Request, ctx: RouteContext<D>) -> Result<Respons
         return Response::error("not found", 404);
     };
     let groups = CloudflareGroupRepository::new(&ctx.env);
-    let group = match groups.get(&gid).await {
-        Ok(Some(g)) => g, _ => return Response::error("not found", 404),
+    let group = match lookup::one(groups.get(&gid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| ui::for_group(&principal, &group.id, &group.slug, &group.tenant_id, "", None, &csrf_token))?;
@@ -266,8 +272,9 @@ pub async fn submit_group<D>(mut req: Request, ctx: RouteContext<D>) -> Result<R
     let user_id = form.get("user_id").cloned().unwrap_or_default();
 
     let groups = CloudflareGroupRepository::new(&ctx.env);
-    let group = match groups.get(&gid).await {
-        Ok(Some(g)) => g, _ => return Response::error("not found", 404),
+    let group = match lookup::one(groups.get(&gid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
 
     if user_id.trim().is_empty() {

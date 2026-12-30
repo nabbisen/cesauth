@@ -3,11 +3,14 @@
 
 use cesauth_cf::tenancy::{CloudflareOrganizationRepository, CloudflareTenantRepository};
 use cesauth_core::authz::types::{PermissionCatalog, ScopeRef};
+use cesauth_core::i18n::{lookup as lookup_text, Locale, MessageKey};
 use cesauth_core::tenancy::service::create_organization;
+use cesauth_core::tenancy::types::TenantStatus;
 use cesauth_frontend::tenant_admin::forms::organization_create::organization_create_form;
 use time::OffsetDateTime;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::auth;
 use crate::routes::admin::console::render;
@@ -29,7 +32,7 @@ pub async fn form<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
 pub async fn form_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     let _ctx_ta = match super::super::json_api::resolve_ctx(&req, &ctx).await? {
         Ok(c)  => c,
-        Err(_) => return Response::error("Unauthorized", 401),
+        Err(r) => return super::super::json_api::refusal(r),
     };
     super::super::json_api::csrf_json()
 }
@@ -70,10 +73,14 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
 
     // Plan-quota: max_organizations. Same enforcement as the
     // system-admin path.
-    let current = quota::count_organizations(&ctx.env, &ctx_ta.tenant.id).await.unwrap_or(0);
-    let outcome = match quota::check_quota(&ctx.env, &ctx_ta.tenant.id, "max_organizations", current).await {
+    let current = match lookup::read(quota::count_organizations(&ctx.env, &ctx_ta.tenant.id).await) {
+        Ok(n)  => n,
+        Err(r) => return r.respond(),
+    };
+    let checked = quota::check_quota(&ctx.env, &ctx_ta.tenant.id, "max_organizations", current).await;
+    let outcome = match lookup::read(checked) {
         Ok(o)  => o,
-        Err(_) => return Response::error("storage error", 500),
+        Err(r) => return r.respond(),
     };
     if quota::into_response_if_exceeded(outcome).is_some() {
         let (csrf_token, csrf_cookie) = mint_csrf()?;
@@ -92,6 +99,10 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
         Ok(o)  => o,
         Err(e) => {
             let msg = match e {
+                // `create_organization` answers Conflict for this too.
+                cesauth_core::ports::PortError::Conflict
+                    if ctx_ta.tenant.status != TenantStatus::Active
+                    => lookup_text(MessageKey::TenantNotActiveNothingCreated, Locale::En).to_owned(),
                 cesauth_core::ports::PortError::Conflict
                     => "Slug already taken in this tenant".to_owned(),
                 cesauth_core::ports::PortError::PreconditionFailed(m)

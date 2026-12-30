@@ -3,6 +3,7 @@
 
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::routes::admin::tenant_admin::{gate, json_api};
 
 pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
@@ -21,18 +22,21 @@ pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
 pub async fn page_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     let ctx_ta = match json_api::resolve_ctx(&req, &ctx).await? {
         Ok(c)  => c,
-        Err(_) => return Response::error("Unauthorized", 401),
+        Err(r) => return json_api::refusal(r),
     };
-    if let Err(_) = gate::check_read(
+    if let Err(r) = gate::check_read(
         &ctx_ta,
         cesauth_core::authz::types::PermissionCatalog::TENANT_READ,
         &ctx,
-    ).await? { return Response::error("Forbidden", 403); }
+    ).await? { return Ok(r); }
     let users = {
         use cesauth_cf::ports::repo::CloudflareUserRepository;
         use cesauth_core::ports::repo::UserRepository;
         let repo = CloudflareUserRepository::new(&ctx.env);
-        repo.list_by_tenant(&ctx_ta.tenant.id).await.unwrap_or_default()
+        match lookup::read(repo.list_by_tenant(&ctx_ta.tenant.id).await) {
+            Ok(v)  => v,
+            Err(r) => return r.respond(),
+        }
     };
     let mut resp = Response::from_json(&serde_json::json!({
         "tenant": ctx_ta.tenant,

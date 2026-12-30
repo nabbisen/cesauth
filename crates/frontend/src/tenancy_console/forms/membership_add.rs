@@ -26,6 +26,8 @@
 //! were wrong.
 
 use crate::escape;
+use cesauth_core::i18n::MessageKey;
+use super::tenant_set_status::text;
 use cesauth_core::admin::types::AdminPrincipal;
 use cesauth_core::routes::tenancy_console as routes;
 
@@ -50,9 +52,9 @@ pub fn for_tenant(
         &format!("tenant <code>{}</code>", escape(tenant_slug)),
         user_id,
         Some(("role", &[
-            ("owner",  "Owner — top-level control of the tenant"),
-            ("admin",  "Admin — manage organizations, groups, members"),
-            ("member", "Member — basic access to tenant resources"),
+            ("owner",  "Owner"),
+            ("admin",  "Admin"),
+            ("member", "Member"),
         ], role)),
         error, csrf,
     )
@@ -77,8 +79,8 @@ pub fn for_organization(
         &format!("organization <code>{}</code>", escape(org_slug)),
         user_id,
         Some(("role", &[
-            ("admin",  "Admin — manage groups + members in this org"),
-            ("member", "Member — basic access to org resources"),
+            ("admin",  "Admin"),
+            ("member", "Member"),
         ], role)),
         error, csrf,
     )
@@ -159,13 +161,14 @@ fn render(
   <h3>Notes</h3>
   <ul>
     <li>The user id must already exist in <code>users</code>. This form does not auto-provision users.</li>
-    <li>Memberships are additive — adding the same user twice is a no-op (the existing row is preserved).</li>
+    <li>{twice}</li>
     <li>Membership alone does not grant permissions. Use the role-assignment forms to grant capabilities.</li>
   </ul>
 </section>"##,
         back   = back_href,
         action = form_action,
         uid    = escape(user_id),
+        twice  = text(MessageKey::MembershipAddTwiceNote),
         csrf   = escape(csrf),
         error  = match error {
             None    => String::new(),
@@ -213,6 +216,20 @@ mod tests {
         assert!(html.contains(r#"value="member""#));
         assert!(!html.contains(r#"value="owner""#),
             "org membership has no owner role");
+    }
+
+    #[test]
+    fn no_role_is_described_as_giving_anything() {
+        for html in [
+            for_tenant(&p(), "t", "x", "", "member", None, "tok-1"),
+            for_organization(&p(), "o", "x", "", "member", None, "tok-1"),
+        ] {
+            assert!(!html.contains("control of"), "a membership role grants nothing");
+            assert!(!html.contains("manage "), "a membership role grants nothing");
+            assert!(!html.contains("access to"), "a membership role grants nothing");
+            assert!(html.contains("the form says so and changes nothing"));
+            assert!(!html.contains("no-op"));
+        }
     }
 
     #[test]

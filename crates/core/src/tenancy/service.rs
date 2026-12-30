@@ -374,27 +374,6 @@ pub async fn soft_delete_group<G: GroupRepository>(
     groups.delete(id, now_unix).await
 }
 
-/// Suspend a tenant (e.g. for billing non-payment or ToS violation).
-/// Sets status to `TenantStatus::Suspended`.
-pub async fn suspend_tenant<T: TenantRepository>(
-    tenants:  &T,
-    id:       &str,
-    now_unix: UnixSeconds,
-) -> PortResult<()> {
-    tenants.set_status(id, TenantStatus::Suspended, now_unix).await
-}
-
-/// Restore a suspended or deleted tenant back to `Active`.
-pub async fn restore_tenant<T: TenantRepository>(
-    tenants:  &T,
-    id:       &str,
-    now_unix: UnixSeconds,
-) -> PortResult<()> {
-    tenants.set_status(id, TenantStatus::Active, now_unix).await
-}
-
-
-
 #[cfg(test)]
 mod tests {
     use super::*;

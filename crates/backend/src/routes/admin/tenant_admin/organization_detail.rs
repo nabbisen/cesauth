@@ -16,6 +16,7 @@ use cesauth_core::tenancy::ports::{GroupRepository, OrganizationRepository};
 use cesauth_frontend::tenant_admin::organization_detail_page;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::routes::admin::console::render;
 use crate::routes::admin::tenant_admin::{gate, json_api};
 
@@ -35,19 +36,24 @@ pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
         None    => return Response::error("missing organization id", 400),
     };
     let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-    let org = match orgs.get(&oid).await {
-        Ok(Some(o)) => o,
-        Ok(None)    => return Response::error("organization not found", 404),
-        Err(_)      => return Response::error("storage error", 500),
+    let org = match lookup::one(orgs.get(&oid).await, "organization not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     if org.tenant_id != ctx_ta.tenant.id {
         return Response::error("organization belongs to a different tenant", 403);
     }
 
     let groups_repo = CloudflareGroupRepository::new(&ctx.env);
-    let groups = groups_repo.list_for_organization(&org.id).await.unwrap_or_default();
+    let groups = match lookup::read(groups_repo.list_for_organization(&org.id).await) {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
 
-    let aff = gate::build_affordances(&ctx_ta, &ctx).await?;
+    let aff = match gate::build_affordances(&ctx_ta, &ctx).await {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
 
     render::html_response(|| organization_detail_page(
         &ctx_ta.principal, &ctx_ta.tenant, &org, &groups, &aff,

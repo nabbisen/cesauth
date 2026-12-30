@@ -28,6 +28,16 @@ pub async fn resolve_ctx<D>(
     }
 }
 
+/// What a `.json` route answers when the sign-in check refused. A failed
+/// read stays a server error, so that the page does not tell a person with
+/// access that they have none; every other refusal is 401.
+pub fn refusal(refused: Response) -> Result<Response> {
+    if refused.status_code() >= 500 {
+        return Ok(refused);
+    }
+    Response::error("Unauthorized", 401)
+}
+
 /// Return `{ csrf_token }` JSON — the minimum payload for form pages.
 pub fn csrf_json() -> Result<Response> {
     let token = csrf::mint()

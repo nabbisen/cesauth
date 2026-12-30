@@ -43,7 +43,7 @@ P0 or P1 needs at least `observed`. Older RFCs often have none.
 |---|---|---|
 | [131](./accepted/131-mockup-adoption-strategy.md) | Mockup adoption strategy | Slices 3 to 6 (safety, alerts, cost, config) and the shared page frame |
 | [133](./accepted/133-build-reproducibility.md) | Frontend build reproducibility | Second half, not scheduled |
-| [152](./accepted/152-the-admin-surfaces-documented-csrf-control-is-not-the-real-one.md) | The admin surfaces' documented CSRF control is not the real one | Twenty admin routes that rest on `SameSite=Strict` |
+| [152](./accepted/152-the-admin-surfaces-documented-csrf-control-is-not-the-real-one.md) | The admin surfaces' documented CSRF control is not the real one | Eighteen admin routes that rest on `SameSite=Strict` |
 | [161](./accepted/161-six-operator-pages-promise-data-and-render-none.md) | Six operator console pages promise data and render none | The pages that are slices 3 to 6 of 131 |
 | [163](./accepted/163-two-route-extractors-two-blind-spots.md) | Two route extractors, two blind spots: the duplicate-route guard covers 105 of 193 | All of it |
 | [165](./accepted/165-the-gates-exemption-lists-are-unvalidated.md) | The gate's exemption lists are unvalidated, and the longest one need not exist | §4, not scheduled |

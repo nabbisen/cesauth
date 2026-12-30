@@ -6,6 +6,8 @@
 //! (no diff to render, just yes/no).
 
 use crate::escape;
+use cesauth_core::i18n::MessageKey;
+use super::tenant_set_status::text;
 use cesauth_core::admin::types::AdminPrincipal;
 use cesauth_core::routes::tenancy_console as routes;
 
@@ -100,7 +102,7 @@ fn render_body(
   </tbody></table>
   <p role="status" class="critical">
     <span class="badge warn">caution</span>
-    The user loses access to anything conferred by this {scope} membership. Re-adding restores it; data is not destroyed.
+    {effect}
   </p>
 </section>
 <section aria-label="Apply">
@@ -114,6 +116,7 @@ fn render_body(
         action = action_href,
         q      = confirm_q,
         scope  = scope_label,
+        effect = text(MessageKey::MembershipRemoveNote),
         csrf   = escape(csrf),
     )
 }
@@ -132,6 +135,13 @@ mod tests {
         let html = for_tenant(&p(), "t-acme", "acme", "u-alice", "owner", "tok-1");
         assert!(html.contains(r#"action="/admin/tenancy/tenants/t-acme/memberships/u-alice/delete""#));
         assert!(html.contains("owner"));
+    }
+
+    #[test]
+    fn removal_takes_no_permission_away() {
+        let html = for_tenant(&p(), "t", "x", "u", "member", "tok-1");
+        assert!(html.contains("removes the membership only"));
+        assert!(!html.contains("loses access"));
     }
 
     #[test]

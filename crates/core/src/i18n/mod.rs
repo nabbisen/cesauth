@@ -417,6 +417,28 @@ pub enum MessageKey {
     OrganizationSuspendWarning,
     OrganizationDeleteWarning,
 
+    // ---- Tenancy console forms: what is true of each (RFC 189 §3.9) ----
+    SubscriptionStatusRecordedOnly,
+    MembershipAddTwiceNote,
+    MembershipRemoveNote,
+    OrganizationLimitNote,
+    GroupLimitNote,
+    OrganizationMembersAddedOnItsPage,
+    GroupSlugUniqueInTenant,
+    GroupSlugUniqueInOrganization,
+    NewTenantNoLimitsNote,
+    OwnerKeptExistingHomeNotice,
+    RoleGrantBuiltInOnlyNote,
+    RoleExpiryPastNote,
+    RoleRevokeEffectNote,
+    PlanUnchangedStillRecorded,
+    TenantStatusUnchangedStillRecorded,
+    PlanLimitDecreaseNote,
+    GroupDeleteWarning,
+    TenantUserTokenRoleNote,
+    TenantNotActiveNothingCreated,
+    SubscriptionHistoryNote,
+
     // ---- RFC 109: audit log viewer (admin console, JA-only per ADR-013) ----
     AuditViewerPageTitle,
     AuditViewerSectionTitle,
@@ -845,8 +867,6 @@ pub enum MessageKey {
     PermissionDeniedTitle,
     PermissionDeniedBody,
     PoweredBy,
-    Privacy,
-    Terms,
     Status,
     RoleAssignPreviewAllowed,
     RoleAssignPreviewNotAllowed,
@@ -1782,6 +1802,87 @@ fn lookup_admin(key: &MessageKey, locale: Locale) -> Option<&'static str> {
             Locale::Ja => "組織は一覧に表示されなくなります。データは残り、メンバーはロールで許可された操作を引き続き行えます。元に戻すには、このページで状態を active にします。一覧からは開けなくなるため、このページのアドレスを控えてください。",
             Locale::En => "Deleting the organization hides it from the list. Its data is kept, and its members keep what their roles allow. To restore it, set its status to active on this page. Note the address: the list no longer links to it.",
         },
+        // ---- Tenancy console forms (RFC 189 §3.9) ----
+        SubscriptionStatusRecordedOnly => match locale {
+            Locale::Ja => "状態は記録されるだけです。プランの上限は変わらず適用されます。",
+            Locale::En => "The status is only recorded. The plan's limits stay.",
+        },
+        MembershipAddTwiceNote => match locale {
+            Locale::Ja => "すでにメンバーの場合は、その旨を表示し、何も変更しません。",
+            Locale::En => "If the user is already a member, the form says so and changes nothing.",
+        },
+        MembershipRemoveNote => match locale {
+            Locale::Ja => "削除されるのはメンバーシップだけです。権限はロールの割り当てで決まり、割り当ては変わりません。",
+            Locale::En => "This removes the membership only. Permissions come from role assignments, which are not changed.",
+        },
+        OrganizationLimitNote => match locale {
+            Locale::Ja => "テナントのプランに組織数の上限があり、上限に達している場合は、その旨を表示し、何も作成しません。",
+            Locale::En => "If the tenant's plan limits organizations and the limit is reached, the form says so and creates nothing.",
+        },
+        GroupLimitNote => match locale {
+            Locale::Ja => "テナントのプランにグループ数の上限があり、上限に達している場合は、その旨を表示し、何も作成しません。",
+            Locale::En => "If the tenant's plan limits groups and the limit is reached, the form says so and creates nothing.",
+        },
+        OrganizationMembersAddedOnItsPage => match locale {
+            Locale::Ja => "新しい組織にはメンバーがいません。メンバーは組織のページで追加します。",
+            Locale::En => "The new organization has no members. Add them on the organization's page.",
+        },
+        GroupSlugUniqueInTenant => match locale {
+            Locale::Ja => "スラッグは、テナント直下のグループの中で一意です。後から変更できません。",
+            Locale::En => "The slug is unique among the groups directly under the tenant. It cannot be changed later.",
+        },
+        GroupSlugUniqueInOrganization => match locale {
+            Locale::Ja => "スラッグは組織内で一意です。後から変更できません。",
+            Locale::En => "The slug is unique within the organization. It cannot be changed later.",
+        },
+        NewTenantNoLimitsNote => match locale {
+            Locale::Ja => "新しいテナントにはサブスクリプションがないため、プランの上限は適用されません。",
+            Locale::En => "A new tenant has no subscription, so no plan limits apply to it.",
+        },
+        OwnerKeptExistingHomeNotice => match locale {
+            Locale::Ja => "このユーザーのホームテナントは別のテナントです。こちらに移すとそのテナントへのアクセスが失われるため、変更していません。",
+            Locale::En => "Their home tenant is another one. Moving it here would have taken away their access there, so it was left alone.",
+        },
+        RoleGrantBuiltInOnlyNote => match locale {
+            Locale::Ja => "ここで選べるのは組み込みのロールだけです。",
+            Locale::En => "Only the built-in roles are offered here.",
+        },
+        RoleExpiryPastNote => match locale {
+            Locale::Ja => "過去の時刻も指定できます。その割り当ては権限を与えませんが、一覧には残ります。",
+            Locale::En => "A time in the past is accepted. Such an assignment gives nothing and stays in the list.",
+        },
+        RoleRevokeEffectNote => match locale {
+            Locale::Ja => "次のリクエストから、この割り当てで得ていた権限はなくなります。ほかの割り当ては引き続き有効で、サインインも維持されます。",
+            Locale::En => "From their next request, the user no longer has what this assignment gave. Their other assignments still apply, and they stay signed in.",
+        },
+        PlanUnchangedStillRecorded => match locale {
+            Locale::Ja => "プランは変わりません。ただし、実行すると履歴と監査ログには記録されます。",
+            Locale::En => "No change of plan. Submitting still records an entry in the history and the audit log.",
+        },
+        TenantStatusUnchangedStillRecorded => match locale {
+            Locale::Ja => "状態は変わりません。ただし、実行すると監査ログには記録されます。",
+            Locale::En => "No change of status. Submitting still records an entry in the audit log.",
+        },
+        PlanLimitDecreaseNote => match locale {
+            Locale::Ja => "⚠ は上限が下がる項目です。既存のものは削除されません。上限に達すると、組織とグループは新しく作成できません。ユーザー数の上限は適用されていません。",
+            Locale::En => "⚠ marks a limit that gets lower. Nothing that exists is removed. At the limit, new organizations and groups are refused. The user limit is not enforced.",
+        },
+        GroupDeleteWarning => match locale {
+            Locale::Ja => "グループは一覧に表示されなくなります。メンバーシップは残ります。削除したグループを cesauth で元に戻すことはできません。",
+            Locale::En => "Deleting hides the group from the lists. Its memberships are kept. cesauth cannot restore a deleted group.",
+        },
+        TenantUserTokenRoleNote => match locale {
+            Locale::Ja => "ロールはトークンとともに記録されるだけです。テナントユーザーのトークンはそのテナントの管理画面でだけ使え、できることはユーザーのロール割り当てで決まります。",
+            Locale::En => "The role is only recorded with the token. A token of a tenant user works only in that tenant's area, where the user's role assignments decide what it may do.",
+        },
+        SubscriptionHistoryNote => match locale {
+            Locale::Ja => "記録は追加されるだけで、書き換えられることはありません。新しい順に表示します。",
+            Locale::En => "Entries are only ever added, never changed. Newest first.",
+        },
+        TenantNotActiveNothingCreated => match locale {
+            Locale::Ja => "テナントが有効ではないため、何も作成していません。",
+            Locale::En => "The tenant is not active. Nothing was created.",
+        },
         TenantDeletionExecuteConfirm => match locale {
             Locale::Ja => "この削除を即時実行しますか? 取り消せません",
             Locale::En => "Execute this deletion immediately? This is irreversible.",
@@ -1962,18 +2063,10 @@ fn lookup_r2b(key: &MessageKey, locale: Locale) -> Option<&'static str> {
             Locale::En => "Sign out",
         },
 
-        // ----- auth shell footer (server-rendered; RFC 180 §4.3) -----
+        // ----- shell footer and status label (RFC 180 §4.3) -----
         PoweredBy => match locale {
             Locale::Ja => "Cloudflare 上でホスト",
             Locale::En => "Hosted on Cloudflare",
-        },
-        Privacy => match locale {
-            Locale::Ja => "プライバシー",
-            Locale::En => "Privacy",
-        },
-        Terms => match locale {
-            Locale::Ja => "利用規約",
-            Locale::En => "Terms",
         },
         Status => match locale {
             Locale::Ja => "ステータス",

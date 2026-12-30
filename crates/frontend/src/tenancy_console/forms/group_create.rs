@@ -7,6 +7,8 @@
 //! in the URL.
 
 use crate::escape;
+use cesauth_core::i18n::MessageKey;
+use super::tenant_set_status::text;
 use cesauth_core::admin::types::AdminPrincipal;
 use cesauth_core::routes::tenancy_console as routes;
 
@@ -29,7 +31,8 @@ pub fn for_tenant(
         // escape here at the construction site.
         &escape(&routes::tenant(tenant_id)),
         &escape(&routes::tenant_groups_new(tenant_id)),
-        "tenant", &format!("tenant <code>{}</code>", escape(tenant_slug)),
+        MessageKey::GroupSlugUniqueInTenant,
+        &format!("tenant <code>{}</code>", escape(tenant_slug)),
         slug, display_name, error, csrf,
     )
 }
@@ -48,7 +51,8 @@ pub fn for_organization(
         &format!("New group in organization: {org_slug}"),
         &escape(&routes::organization(org_id)),
         &escape(&routes::organization_groups_new(org_id)),
-        "organization", &format!("organization <code>{}</code>", escape(org_slug)),
+        MessageKey::GroupSlugUniqueInOrganization,
+        &format!("organization <code>{}</code>", escape(org_slug)),
         slug, display_name, error, csrf,
     )
 }
@@ -58,14 +62,13 @@ fn render(
     title:       &str,
     back_href:   &str,
     form_action: &str,
-    parent_kind: &str,
+    slug_rule:   MessageKey,
     parent_html: &str,
     slug:        &str,
     display_name:&str,
     error:       Option<&str>,
     csrf:        &str,
 ) -> String {
-    let _ = parent_kind;  // hidden field intentionally omitted; the URL carries it
     let body = format!(
         r##"<p><a href="{back}">← Back</a></p>
 {error}
@@ -89,11 +92,9 @@ fn render(
 <section aria-label="Help" class="muted">
   <h3>Notes</h3>
   <ul>
-    <li>The slug is unique within the tenant. It cannot be changed later.</li>
-    <li>The new group has no members. Add memberships via
-        <code>POST /api/v1/groups/:gid/memberships</code>.</li>
-    <li>Quota: this tenant's plan caps the total group count.
-        Hitting the limit returns 409.</li>
+    <li>{slug_rule}</li>
+    <li>The new group has no members.</li>
+    <li>{limit}</li>
   </ul>
 </section>"##,
         back   = back_href,
@@ -101,6 +102,8 @@ fn render(
         slug   = escape(slug),
         name   = escape(display_name),
         csrf   = escape(csrf),
+        slug_rule = text(slug_rule),
+        limit  = text(MessageKey::GroupLimitNote),
         error  = match error {
             None    => String::new(),
             Some(m) => format!(
@@ -126,6 +129,19 @@ mod tests {
         let html = for_tenant(&p(), "t-acme", "acme", "", "", None, "tok-1");
         assert!(html.contains(r#"action="/admin/tenancy/tenants/t-acme/groups/new""#));
         assert!(html.contains("acme"));
+    }
+
+    #[test]
+    fn help_names_where_the_slug_is_unique_and_no_api() {
+        let tenant = for_tenant(&p(), "t", "acme", "", "", None, "tok-1");
+        assert!(tenant.contains("among the groups directly under the tenant"));
+        let org = for_organization(&p(), "o", "eng", "", "", None, "tok-1");
+        assert!(org.contains("unique within the organization"));
+        for html in [tenant, org] {
+            assert!(html.contains("the form says so and creates nothing"));
+            assert!(!html.contains("409"));
+            assert!(!html.contains("/api/v1"));
+        }
     }
 
     #[test]

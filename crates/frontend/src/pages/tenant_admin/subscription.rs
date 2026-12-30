@@ -32,7 +32,6 @@ pub fn TenantSubscription() -> impl IntoView {
                             <h1>"Subscription — "{d.tenant.display_name.clone()}</h1>
                             <p><a href=format!("/admin/t/{}", d.tenant.slug)>"← Overview"</a></p>
                             <p>"Subscription management is handled by the system operator console."</p>
-                            <p><a href="/admin/tenancy">"System operator console →"</a></p>
                         </div>
                     }.into_any(),
                     Err(_) => view! { <p role="alert">"Error loading subscription."</p> }.into_any(),

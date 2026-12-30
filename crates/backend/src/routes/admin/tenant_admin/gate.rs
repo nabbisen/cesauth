@@ -20,6 +20,7 @@ use cesauth_core::tenant_admin::{
 };
 use worker::{Env, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup::{self, Refused};
 use crate::audit::{self, EventKind};
 
 /// Resolve a tenant-admin context for the current request, or
@@ -191,7 +192,7 @@ pub async fn check_read<D>(
 pub async fn build_affordances<D>(
     ctx_ta: &TenantAdminContext,
     ctx:    &RouteContext<D>,
-) -> Result<cesauth_frontend::tenant_admin::Affordances> {
+) -> std::result::Result<cesauth_frontend::tenant_admin::Affordances, Refused> {
     use cesauth_cf::authz::{CloudflareRoleAssignmentRepository, CloudflareRoleRepository};
     use cesauth_core::authz::service::check_permissions_batch;
     use cesauth_core::authz::types::{PermissionCatalog as P, ScopeRef};
@@ -225,12 +226,10 @@ pub async fn build_affordances<D>(
     ];
 
     let now = time::OffsetDateTime::now_utc().unix_timestamp();
-    let outcomes = match check_permissions_batch(
+    // A failed read is not the answer "may do nothing".
+    let outcomes = lookup::read(check_permissions_batch(
         &assignments, &roles, &cesauth_core::types::UserId::from_storage(user_id), queries, now,
-    ).await {
-        Ok(v)  => v,
-        Err(_) => return Ok(cesauth_frontend::tenant_admin::Affordances::default()),
-    };
+    ).await)?;
 
     Ok(cesauth_frontend::tenant_admin::Affordances {
         can_create_organization:   outcomes[0].is_allowed(),

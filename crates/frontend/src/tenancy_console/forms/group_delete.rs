@@ -6,6 +6,8 @@
 //! destructive.
 
 use crate::escape;
+use cesauth_core::i18n::MessageKey;
+use super::tenant_set_status::text;
 use cesauth_core::admin::types::AdminPrincipal;
 use cesauth_core::routes::tenancy_console as routes;
 use cesauth_core::tenancy::types::Group;
@@ -26,7 +28,7 @@ pub fn confirm_page(principal: &AdminPrincipal, group: &Group, csrf: &str) -> St
   </tbody></table>
   <p role="status" class="critical">
     <span class="badge critical">danger</span>
-    Deleting marks the group as <code>deleted</code> and hides it from the active list. Existing memberships are preserved as rows but the group is unreachable through normal flows. Recovery requires manual SQL.
+    {warning}
   </p>
 </section>
 <section aria-label="Apply">
@@ -40,6 +42,7 @@ pub fn confirm_page(principal: &AdminPrincipal, group: &Group, csrf: &str) -> St
         name = escape(&group.display_name),
         tid  = escape(&group.tenant_id),
         id   = escape(&group.id),
+        warning = text(MessageKey::GroupDeleteWarning),
         // RFC 108 escape contract.
         delete_url = escape(&routes::group_delete(&group.id)),
         csrf = escape(csrf),
@@ -80,8 +83,9 @@ mod tests {
     }
 
     #[test]
-    fn confirm_page_warns_recovery_requires_sql() {
+    fn confirm_page_says_it_cannot_be_restored_and_names_no_sql() {
         let html = confirm_page(&p(), &g(), "tok-1");
-        assert!(html.contains("Recovery requires manual SQL"));
+        assert!(html.contains("cesauth cannot restore a deleted group"));
+        assert!(!html.contains("SQL"));
     }
 }

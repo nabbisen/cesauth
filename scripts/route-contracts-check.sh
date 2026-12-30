@@ -876,8 +876,9 @@ E4_EXEMPT=""
 #   admin/operator_json_api.rs::{resolve_admin,shell} -- the operator-
 #     console shell/resolve pair E3's own wrapper resolution already
 #     names one level down from this list.
-#   admin/tenancy_console/forms/common.rs::{require_manage,parse_form} --
-#     shared form-helper utilities used by multiple tenancy-console forms.
+#   admin/tenancy_console/forms/common.rs::{require_manage,require_view,
+#     parse_form} -- shared helpers called BY tenancy-console handlers
+#     (require_view is the read gate of RFC 189).
 #   admin/tenant_admin/gate.rs::{resolve_or_respond,check_action,
 #     check_read,build_affordances} -- the tenant-admin authorization gate.
 #   admin/tenant_admin/json_api.rs::{resolve_ctx,shell} -- the same
@@ -903,6 +904,7 @@ crates/backend/src/routes/admin/auth.rs::resolve_any_admin
 crates/backend/src/routes/admin/operator_json_api.rs::resolve_admin
 crates/backend/src/routes/admin/operator_json_api.rs::shell
 crates/backend/src/routes/admin/tenancy_console/forms/common.rs::require_manage
+crates/backend/src/routes/admin/tenancy_console/forms/common.rs::require_view
 crates/backend/src/routes/admin/tenancy_console/forms/common.rs::parse_form
 crates/backend/src/routes/admin/tenant_admin/gate.rs::resolve_or_respond
 crates/backend/src/routes/admin/tenant_admin/gate.rs::check_action
@@ -1796,11 +1798,14 @@ e6_field_name_for() {
 # file's own rule against inventing a synonym for a value that already
 # exists but also against silently widening one to cover a case its own
 # wording does not describe.
+#
+# `N/A (SameSite=Strict)` removed here by RFC 189: the two rows that still
+# carried it were routes that release removed. A new row that claims only
+# the cookie attribute is now unclassified, and fails.
 E6_DECLARED_NO_CHECK="N/A (CORS preflight)
 N/A (RFC 7009)
 N/A (Authorization-only)
 N/A (dev only)
-N/A (SameSite=Strict)
 N/A (no ambient credential, no state change)
 N/A (no ambient credential)"
 

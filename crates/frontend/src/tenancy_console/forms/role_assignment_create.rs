@@ -15,6 +15,8 @@
 //! handler reconstructs the `Scope` enum.
 
 use crate::escape;
+use cesauth_core::i18n::MessageKey;
+use super::tenant_set_status::text;
 use cesauth_core::admin::types::AdminPrincipal;
 use cesauth_core::authz::types::Role;
 use cesauth_core::routes::tenancy_console as routes;
@@ -76,7 +78,7 @@ pub fn role_assignment_create_form(
         <th scope="row"><label for="expires_at">Expires (unix seconds)</label></th>
         <td>
           <input id="expires_at" name="expires_at" type="text" value="{expires}">
-          <p class="muted">Leave blank for no expiry. Past values are still recorded but the assignment is immediately purged by the next sweep.</p>
+          <p class="muted">Leave blank for no expiry. {past}</p>
         </td>
       </tr>
     </tbody></table>
@@ -88,9 +90,7 @@ pub fn role_assignment_create_form(
   <h3>Notes</h3>
   <ul>
     <li>System-scope grants apply across every tenant. Use sparingly.</li>
-    <li>The role catalog includes both system roles
-        (<code>tenant_id IS NULL</code>) and any tenant-local roles
-        the deployment has provisioned.</li>
+    <li>{built_in}</li>
     <li>Granting the same role to the same user at the same scope
         twice creates a second row — that is intentional, since
         each row carries its own granted_by/granted_at audit lineage.
@@ -106,6 +106,8 @@ pub fn role_assignment_create_form(
         role_options = render_role_options(input.available_roles, input.role_id),
         scope_radios = render_scope_radios(input.scope_type),
         csrf         = escape(input.csrf),
+        past         = text(MessageKey::RoleExpiryPastNote),
+        built_in     = text(MessageKey::RoleGrantBuiltInOnlyNote),
         error        = match input.error {
             None    => String::new(),
             Some(m) => format!(

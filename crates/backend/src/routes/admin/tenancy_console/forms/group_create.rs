@@ -13,6 +13,7 @@ use cesauth_frontend::tenancy_console::forms::group_create as ui;
 use time::OffsetDateTime;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::console::render;
 use crate::routes::admin::tenancy_console::forms::common::{
@@ -34,8 +35,9 @@ pub async fn form_tenant<D>(req: Request, ctx: RouteContext<D>) -> Result<Respon
         return Response::error("not found", 404);
     };
     let tenants = CloudflareTenantRepository::new(&ctx.env);
-    let tenant = match tenants.get(&tid).await {
-        Ok(Some(t)) => t, _ => return Response::error("not found", 404),
+    let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| ui::for_tenant(&principal, &tenant.id, &tenant.slug, "", "", None, &csrf_token))?;
@@ -59,8 +61,9 @@ pub async fn submit_tenant<D>(mut req: Request, ctx: RouteContext<D>) -> Result<
     let display_name = form.get("display_name").cloned().unwrap_or_default();
 
     let tenants = CloudflareTenantRepository::new(&ctx.env);
-    let tenant = match tenants.get(&tid).await {
-        Ok(Some(t)) => t, _ => return Response::error("not found", 404),
+    let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
 
     if slug.trim().is_empty() || display_name.trim().is_empty() {
@@ -93,8 +96,9 @@ pub async fn form_org<D>(req: Request, ctx: RouteContext<D>) -> Result<Response>
         return Response::error("not found", 404);
     };
     let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-    let org = match orgs.get(&oid).await {
-        Ok(Some(o)) => o, _ => return Response::error("not found", 404),
+    let org = match lookup::one(orgs.get(&oid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| ui::for_organization(&principal, &org.id, &org.slug, "", "", None, &csrf_token))?;
@@ -118,8 +122,9 @@ pub async fn submit_org<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Res
     let display_name = form.get("display_name").cloned().unwrap_or_default();
 
     let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-    let org = match orgs.get(&oid).await {
-        Ok(Some(o)) => o, _ => return Response::error("not found", 404),
+    let org = match lookup::one(orgs.get(&oid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
 
     if slug.trim().is_empty() || display_name.trim().is_empty() {
@@ -153,9 +158,13 @@ async fn create_and_redirect<F: Fn(&str, &str) -> String>(
     rerender:      F,
 ) -> Result<Response> {
     // Plan-quota: max_groups, counted across the whole tenant.
-    let current = quota::count_groups(env, tenant_id).await.unwrap_or(0);
-    let outcome = match quota::check_quota(env, tenant_id, "max_groups", current).await {
-        Ok(o) => o, Err(_) => return Response::error("storage error", 500),
+    let current = match lookup::read(quota::count_groups(env, tenant_id).await) {
+        Ok(n)  => n,
+        Err(r) => return r.respond(),
+    };
+    let outcome = match lookup::read(quota::check_quota(env, tenant_id, "max_groups", current).await) {
+        Ok(o)  => o,
+        Err(r) => return r.respond(),
     };
     if let Some(_) = quota::into_response_if_exceeded(outcome) {
         let (csrf_token, csrf_cookie) = mint_csrf()?;

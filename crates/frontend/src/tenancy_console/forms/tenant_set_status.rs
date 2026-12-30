@@ -140,18 +140,23 @@ fn radio(name: &str, value: &str, checked: bool, id: &str) -> String {
     )
 }
 
+/// A sentence of the catalogue in one of these forms, which are English.
+pub(super) fn text(key: MessageKey) -> String {
+    escape(lookup(key, Locale::En))
+}
+
 /// What the change does, as a warning. `badge` is the class of the label.
 pub(super) fn status_warning(badge: &str, label: &str, key: MessageKey) -> String {
     format!(
         r#"<p role="status" class="critical"><span class="badge {badge}">{label}</span> {text}</p>"#,
-        text = escape(lookup(key, Locale::En)),
+        text = text(key),
     )
 }
 
 fn render_diff(t: &Tenant, target: TenantStatus, reason: &str) -> String {
     let same = t.status == target;
     let warning = if same {
-        r##"<p class="muted">No change — current and target status are the same. Submitting will be a no-op.</p>"##.to_owned()
+        format!(r#"<p class="muted">{}</p>"#, text(MessageKey::TenantStatusUnchangedStillRecorded))
     } else {
         match target {
             TenantStatus::Active    => String::new(),

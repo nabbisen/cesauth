@@ -6,6 +6,7 @@ use cesauth_frontend::tenancy_console::forms::group_delete::confirm_page;
 use time::OffsetDateTime;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::console::render;
 use crate::routes::admin::tenancy_console::forms::common::{
@@ -24,8 +25,9 @@ pub async fn confirm<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> 
         return Response::error("not found", 404);
     };
     let groups = CloudflareGroupRepository::new(&ctx.env);
-    let group = match groups.get(&gid).await {
-        Ok(Some(g)) => g, _ => return Response::error("not found", 404),
+    let group = match lookup::one(groups.get(&gid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| confirm_page(&principal, &group, &csrf_token))?;
@@ -50,8 +52,9 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
         // No confirm field; bounce back to the confirm page with a
         // fresh token -- the one just consumed must not be reused.
         let groups = CloudflareGroupRepository::new(&ctx.env);
-        let group = match groups.get(&gid).await {
-            Ok(Some(g)) => g, _ => return Response::error("not found", 404),
+        let group = match lookup::one(groups.get(&gid).await, "not found") {
+            Ok(v)  => v,
+            Err(r) => return r.respond(),
         };
         let (csrf_token, csrf_cookie) = mint_csrf()?;
         let mut resp = render::html_response(|| confirm_page(&principal, &group, &csrf_token))?;
@@ -60,8 +63,9 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     }
 
     let groups = CloudflareGroupRepository::new(&ctx.env);
-    let group = match groups.get(&gid).await {
-        Ok(Some(g)) => g, _ => return Response::error("not found", 404),
+    let group = match lookup::one(groups.get(&gid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
 
     let now = OffsetDateTime::now_utc().unix_timestamp();

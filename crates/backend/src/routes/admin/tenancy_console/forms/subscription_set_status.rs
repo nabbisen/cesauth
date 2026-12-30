@@ -12,6 +12,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::console::render;
 use crate::routes::admin::tenancy_console::forms::common::{
@@ -29,14 +30,14 @@ pub async fn form<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
         return Response::error("not found", 404);
     };
     let tenants = CloudflareTenantRepository::new(&ctx.env);
-    let tenant = match tenants.get(&tid).await {
-        Ok(Some(t)) => t, _ => return Response::error("not found", 404),
+    let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let subs = CloudflareSubscriptionRepository::new(&ctx.env);
-    let current = match subs.current_for_tenant(&tid).await {
-        Ok(Some(s)) => s,
-        Ok(None)    => return Response::error("no subscription on file", 404),
-        Err(_)      => return Response::error("storage error", 500),
+    let current = match lookup::one(subs.current_for_tenant(&tid).await, "no subscription on file") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| form_page(&principal, &tenant.id, &tenant.slug, &current, None, None, &csrf_token))?;
@@ -64,13 +65,14 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
         Some("expired")   => SubscriptionStatus::Expired,
         _ => {
             let tenants = CloudflareTenantRepository::new(&ctx.env);
-            let tenant = match tenants.get(&tid).await {
-                Ok(Some(t)) => t, _ => return Response::error("not found", 404),
+            let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+                Ok(v)  => v,
+                Err(r) => return r.respond(),
             };
             let subs = CloudflareSubscriptionRepository::new(&ctx.env);
-            let current = match subs.current_for_tenant(&tid).await {
-                Ok(Some(s)) => s,
-                _ => return Response::error("no subscription on file", 404),
+            let current = match lookup::one(subs.current_for_tenant(&tid).await, "no subscription on file") {
+                Ok(v)  => v,
+                Err(r) => return r.respond(),
             };
             let (csrf_token, csrf_cookie) = mint_csrf()?;
             let mut resp = render::html_response(|| form_page(
@@ -83,13 +85,14 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     };
 
     let tenants = CloudflareTenantRepository::new(&ctx.env);
-    let tenant = match tenants.get(&tid).await {
-        Ok(Some(t)) => t, _ => return Response::error("not found", 404),
+    let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let subs = CloudflareSubscriptionRepository::new(&ctx.env);
-    let current = match subs.current_for_tenant(&tid).await {
-        Ok(Some(s)) => s,
-        _ => return Response::error("no subscription on file", 404),
+    let current = match lookup::one(subs.current_for_tenant(&tid).await, "no subscription on file") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
 
     if !confirmed(&form) {

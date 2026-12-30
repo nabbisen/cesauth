@@ -2,11 +2,14 @@
 
 use cesauth_cf::tenancy::{CloudflareOrganizationRepository, CloudflareTenantRepository};
 use cesauth_core::tenancy::ports::TenantRepository;
+use cesauth_core::i18n::{lookup as lookup_text, Locale, MessageKey};
 use cesauth_core::tenancy::service::create_organization;
+use cesauth_core::tenancy::types::TenantStatus;
 use cesauth_frontend::tenancy_console::forms::organization_create::organization_create_form;
 use time::OffsetDateTime;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::console::render;
 use crate::routes::admin::tenancy_console::forms::common::{
@@ -24,10 +27,9 @@ pub async fn form<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
         return Response::error("not found", 404);
     };
     let tenants = CloudflareTenantRepository::new(&ctx.env);
-    let tenant = match tenants.get(&tid).await {
-        Ok(Some(t)) => t,
-        Ok(None)    => return Response::error("not found", 404),
-        Err(_)      => return Response::error("storage error", 500),
+    let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| organization_create_form(&principal, &tenant, "", "", None, &csrf_token))?;
@@ -52,10 +54,9 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     let display_name = form.get("display_name").cloned().unwrap_or_default();
 
     let tenants = CloudflareTenantRepository::new(&ctx.env);
-    let tenant = match tenants.get(&tid).await {
-        Ok(Some(t)) => t,
-        Ok(None)    => return Response::error("not found", 404),
-        Err(_)      => return Response::error("storage error", 500),
+    let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
 
     if slug.trim().is_empty() || display_name.trim().is_empty() {
@@ -69,10 +70,14 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     }
 
     // Plan-quota: max_organizations.
-    let current = quota::count_organizations(&ctx.env, &tid).await.unwrap_or(0);
-    let outcome = match quota::check_quota(&ctx.env, &tid, "max_organizations", current).await {
+    let current = match lookup::read(quota::count_organizations(&ctx.env, &tid).await) {
+        Ok(n)  => n,
+        Err(r) => return r.respond(),
+    };
+    let checked = quota::check_quota(&ctx.env, &tid, "max_organizations", current).await;
+    let outcome = match lookup::read(checked) {
         Ok(o)  => o,
-        Err(_) => return Response::error("storage error", 500),
+        Err(r) => return r.respond(),
     };
     if let Some(_) = quota::into_response_if_exceeded(outcome) {
         let (csrf_token, csrf_cookie) = mint_csrf()?;
@@ -90,6 +95,10 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
         Ok(o) => o,
         Err(e) => {
             let msg = match e {
+                // `create_organization` answers Conflict for this too.
+                cesauth_core::ports::PortError::Conflict
+                    if tenant.status != TenantStatus::Active
+                    => lookup_text(MessageKey::TenantNotActiveNothingCreated, Locale::En).to_owned(),
                 cesauth_core::ports::PortError::Conflict
                     => "Slug already taken in this tenant".to_owned(),
                 cesauth_core::ports::PortError::PreconditionFailed(m)

@@ -23,6 +23,7 @@ use cesauth_frontend::tenancy_console::forms::token_mint::{
 use time::OffsetDateTime;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup::{self, Refused};
 use crate::audit::{self, EventKind};
 use crate::routes::admin::auth;
 use crate::routes::admin::console::render;
@@ -45,13 +46,9 @@ async fn require_token_mint(
     Ok(Ok(principal))
 }
 
-async fn load_user(env: &worker::Env, uid: &str) -> std::result::Result<User, Response> {
+async fn load_user(env: &worker::Env, uid: &str) -> std::result::Result<User, Refused> {
     let users = CloudflareUserRepository::new(env);
-    match users.find_by_id(uid).await {
-        Ok(Some(u)) => Ok(u),
-        Ok(None)    => Err(Response::error("user not found", 404).unwrap_or_else(|_| Response::empty().unwrap())),
-        Err(_)      => Err(Response::error("storage error", 500).unwrap_or_else(|_| Response::empty().unwrap())),
-    }
+    lookup::one(users.find_by_id(uid).await, "user not found")
 }
 
 fn parse_role(s: &str) -> Option<AdminRole> {
@@ -77,8 +74,8 @@ pub async fn form<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
         return Response::error("not found", 404);
     };
     let user = match load_user(&ctx.env, &uid).await {
-        Ok(u)     => u,
-        Err(resp) => return Ok(resp),
+        Ok(u)  => u,
+        Err(r) => return r.respond(),
     };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| form_page(&principal, &MintInput {
@@ -97,8 +94,8 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
         return Response::error("not found", 404);
     };
     let user = match load_user(&ctx.env, &uid).await {
-        Ok(u)     => u,
-        Err(resp) => return Ok(resp),
+        Ok(u)  => u,
+        Err(r) => return r.respond(),
     };
 
     let cookie_header = req.headers().get("cookie").ok().flatten().unwrap_or_default();
@@ -150,7 +147,11 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
 
     // Resolve the user's tenant slug for the post-apply page link.
     let tenants = CloudflareTenantRepository::new(&ctx.env);
-    let tenant_slug = tenants.get(&user.tenant_id).await.ok().flatten()
+    let tenant = match lookup::read(tenants.get(&user.tenant_id).await) {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
+    let tenant_slug = tenant
         .map(|t| t.slug)
         .unwrap_or_else(|| user.tenant_id.clone());
 

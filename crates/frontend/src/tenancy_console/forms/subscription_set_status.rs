@@ -1,6 +1,8 @@
 //! Subscription status change form with preview/confirm.
 
 use crate::escape;
+use cesauth_core::i18n::MessageKey;
+use super::tenant_set_status::{status_warning, text};
 use cesauth_core::admin::types::AdminPrincipal;
 use cesauth_core::billing::types::{Subscription, SubscriptionStatus};
 use cesauth_core::routes::tenancy_console as routes;
@@ -32,10 +34,11 @@ pub fn form_page(
     <fieldset>
       <legend>Target status</legend>
       <p><input type="radio" id="s_active"    name="status" value="active"    {ca}> <label for="s_active">    <code>active</code></label></p>
-      <p><input type="radio" id="s_past_due"  name="status" value="past_due"  {cp}> <label for="s_past_due">  <code>past_due</code> — billing failed; usage continues</label></p>
-      <p><input type="radio" id="s_cancelled" name="status" value="cancelled" {cc}> <label for="s_cancelled"> <code>cancelled</code> — operator-initiated; final period continues</label></p>
-      <p><input type="radio" id="s_expired"   name="status" value="expired"   {ce}> <label for="s_expired">   <code>expired</code> — final-period end reached</label></p>
+      <p><input type="radio" id="s_past_due"  name="status" value="past_due"  {cp}> <label for="s_past_due">  <code>past_due</code></label></p>
+      <p><input type="radio" id="s_cancelled" name="status" value="cancelled" {cc}> <label for="s_cancelled"> <code>cancelled</code></label></p>
+      <p><input type="radio" id="s_expired"   name="status" value="expired"   {ce}> <label for="s_expired">   <code>expired</code></label></p>
     </fieldset>
+    <p class="muted">{recorded_only}</p>
     <input type="hidden" name="csrf" value="{csrf}">
     <p><button type="submit">Preview change</button></p>
   </form>
@@ -50,6 +53,7 @@ pub fn form_page(
         cc    = if s == SubscriptionStatus::Cancelled { "checked" } else { "" },
         ce    = if s == SubscriptionStatus::Expired   { "checked" } else { "" },
         csrf  = escape(csrf),
+        recorded_only = text(MessageKey::SubscriptionStatusRecordedOnly),
         error = match error {
             None    => String::new(),
             Some(m) => format!(
@@ -72,9 +76,9 @@ pub fn confirm_page(
     let title = format!("Confirm subscription status: {tenant_slug}");
     let warning = match (current.status == target, target) {
         (true,  _)                         => r##"<p class="muted">No change — current and target are the same.</p>"##.to_owned(),
-        (false, SubscriptionStatus::Cancelled) => r##"<p role="status" class="critical"><span class="badge warn">caution</span> Cancelling marks the subscription as cancelled. The current period continues to be honored; behavior at period end depends on the integration.</p>"##.to_owned(),
-        (false, SubscriptionStatus::Expired)   => r##"<p role="status" class="critical"><span class="badge critical">danger</span> Marking expired causes plan-quota enforcement to fall through to "no plan" allow-all. Confirm only if you intend the tenant to no longer be subject to its plan limits.</p>"##.to_owned(),
-        _                                  => String::new(),
+        (false, SubscriptionStatus::Cancelled | SubscriptionStatus::Expired) =>
+            status_warning("warn", "caution", MessageKey::SubscriptionStatusRecordedOnly),
+        (false, SubscriptionStatus::Active | SubscriptionStatus::PastDue) => String::new(),
     };
     let target_str = match target {
         SubscriptionStatus::Active    => "active",
@@ -142,15 +146,20 @@ mod tests {
     }
 
     #[test]
-    fn confirm_warns_on_expire() {
-        let html = confirm_page(&p(), "t", "acme", &s(SubscriptionStatus::Active), SubscriptionStatus::Expired, "tok-1");
-        assert!(html.contains("plan-quota enforcement to fall through"));
+    fn no_status_is_described_as_a_billing_event() {
+        let html = form_page(&p(), "t", "acme", &s(SubscriptionStatus::Active), None, None, "tok-1");
+        assert!(!html.contains("billing"));
+        assert!(!html.contains("final period"));
     }
 
     #[test]
-    fn confirm_warns_on_cancel() {
-        let html = confirm_page(&p(), "t", "acme", &s(SubscriptionStatus::Active), SubscriptionStatus::Cancelled, "tok-1");
-        assert!(html.contains("current period continues"));
+    fn expire_and_cancel_say_that_the_limits_stay() {
+        for target in [SubscriptionStatus::Expired, SubscriptionStatus::Cancelled] {
+            let html = confirm_page(&p(), "t", "acme", &s(SubscriptionStatus::Active), target, "tok-1");
+            assert!(html.contains("The status is only recorded."), "{target:?}");
+            assert!(!html.contains("fall through"), "{target:?}");
+            assert!(!html.contains("honored"), "{target:?}");
+        }
     }
 
     #[test]

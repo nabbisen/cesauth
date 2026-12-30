@@ -10,6 +10,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::console::render;
 use crate::routes::admin::tenancy_console::forms::common::{
@@ -28,7 +29,10 @@ pub async fn form<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
         return Response::error("not found", 404);
     };
     let roles_repo = CloudflareRoleRepository::new(&ctx.env);
-    let available = roles_repo.list_system_roles().await.unwrap_or_default();
+    let available = match lookup::read(roles_repo.list_system_roles().await) {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| role_assignment_create_form(&principal, &RoleAssignmentCreateInput {
         user_id: &uid,
@@ -59,7 +63,10 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     let expires_at = form.get("expires_at").cloned().unwrap_or_default();
 
     let roles_repo = CloudflareRoleRepository::new(&ctx.env);
-    let available = roles_repo.list_system_roles().await.unwrap_or_default();
+    let available = match lookup::read(roles_repo.list_system_roles().await) {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
 
     // Every re-render below needs a FRESH token: the one just
     // submitted is spent, and a corrected resubmission with a stale
@@ -94,8 +101,10 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     };
 
     // Validate the role exists; fail-fast on a typo'd id.
-    if roles_repo.get(&role_id).await.ok().flatten().is_none() {
-        return render_err("Unknown role id");
+    match lookup::read(roles_repo.get(&role_id).await) {
+        Ok(Some(_)) => {}
+        Ok(None)    => return render_err("Unknown role id"),
+        Err(r)      => return r.respond(),
     }
 
     let expires = if expires_at.trim().is_empty() {

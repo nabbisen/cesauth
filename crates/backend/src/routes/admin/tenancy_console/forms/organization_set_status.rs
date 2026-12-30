@@ -7,6 +7,7 @@ use cesauth_frontend::tenancy_console::forms::organization_set_status::{confirm_
 use time::OffsetDateTime;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::console::render;
 use crate::routes::admin::tenancy_console::forms::common::{
@@ -24,8 +25,9 @@ pub async fn form<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
         return Response::error("not found", 404);
     };
     let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-    let org = match orgs.get(&oid).await {
-        Ok(Some(o)) => o, _ => return Response::error("not found", 404),
+    let org = match lookup::one(orgs.get(&oid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| form_page(&principal, &org, None, "", None, &csrf_token))?;
@@ -52,8 +54,9 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
         Some("deleted")   => OrganizationStatus::Deleted,
         _ => {
             let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-            let org = match orgs.get(&oid).await {
-                Ok(Some(o)) => o, _ => return Response::error("not found", 404),
+            let org = match lookup::one(orgs.get(&oid).await, "not found") {
+                Ok(v)  => v,
+                Err(r) => return r.respond(),
             };
             let (csrf_token, csrf_cookie) = mint_csrf()?;
             let mut resp = render::html_response(|| form_page(
@@ -66,8 +69,9 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     let reason = form.get("reason").cloned().unwrap_or_default();
 
     let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-    let org = match orgs.get(&oid).await {
-        Ok(Some(o)) => o, _ => return Response::error("not found", 404),
+    let org = match lookup::one(orgs.get(&oid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
 
     if reason.trim().is_empty() {

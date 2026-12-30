@@ -2,6 +2,8 @@
 //! plan changes affect billing and may shift quota limits.
 
 use crate::escape;
+use cesauth_core::i18n::MessageKey;
+use super::tenant_set_status::text;
 use cesauth_core::admin::types::AdminPrincipal;
 use cesauth_core::billing::types::{Plan, Subscription};
 use cesauth_core::routes::tenancy_console as routes;
@@ -82,7 +84,7 @@ pub fn confirm_page(
     let title = format!("Confirm plan change: {}", tenant_slug);
     let same = current_plan.map(|p| p.id == target_plan.id).unwrap_or(false);
     let warning = if same {
-        r##"<p class="muted">No change — current and target plan are the same. Submitting will be a no-op.</p>"##.to_owned()
+        format!(r#"<p class="muted">{}</p>"#, text(MessageKey::PlanUnchangedStillRecorded))
     } else if !target_plan.active {
         r##"<p role="status" class="critical"><span class="badge critical">danger</span> Target plan is marked inactive. Submission will be rejected by the server.</p>"##.to_owned()
     } else {
@@ -134,7 +136,9 @@ fn render_quota_delta(cur: &Plan, tgt: &Plan) -> String {
         let same = from == Some(to);
         let from_label = from.map(|v| if v < 0 { "unlimited".to_owned() } else { v.to_string() }).unwrap_or_else(|| "(unset)".to_owned());
         let to_label   = if to < 0 { "unlimited".to_owned() } else { to.to_string() };
-        let icon = if same { "" } else if to < from.unwrap_or(0) && to >= 0 { " ⚠" } else { "" };
+        // Lower: a limit where there was none, or a smaller one.
+        let lower = !same && to >= 0 && from.is_none_or(|v| v < 0 || to < v);
+        let icon = if lower { " ⚠" } else { "" };
         rows.push(format!(
             "<tr><td><code>{name}</code></td><td>{from}</td><td>{to}{icon}</td></tr>",
             name = escape(&q_target.name), from = from_label, to = to_label, icon = icon,
@@ -150,9 +154,9 @@ fn render_quota_delta(cur: &Plan, tgt: &Plan) -> String {
   <tbody>
 {rows}
   </tbody></table>
-  <p class="muted">⚠ marks quotas that decrease — existing usage above the new limit
-    will <strong>not</strong> be auto-pruned, but new creates will be refused with 409.</p>
+  <p class="muted">{note}</p>
 </section>"##,
+        note = text(MessageKey::PlanLimitDecreaseNote),
         rows = rows.join("\n"),
     )
 }
@@ -203,6 +207,19 @@ mod tests {
         assert!(html.contains("100"));
         assert!(html.contains(">10"));
         assert!(html.contains("⚠"), "decrease must be marked");
+    }
+
+    #[test]
+    fn a_limit_where_there_was_none_is_marked_lower() {
+        let unlimited = plan("p1", "old", true, vec![Quota { name: "max_groups".into(), value: -1 }]);
+        let unset = plan("p0", "bare", true, vec![]);
+        let ten = plan("p2", "new", true, vec![Quota { name: "max_groups".into(), value: 10 }]);
+        for current in [unlimited, unset] {
+            let html = confirm_page(&p(), "t", "acme", Some(&current), &ten, "tok-1");
+            assert!(html.contains("10 ⚠"), "from {}", current.slug);
+        }
+        let html = confirm_page(&p(), "t", "acme", Some(&ten), &ten.clone(), "tok-1");
+        assert!(!html.contains("10 ⚠"));
     }
 
     #[test]

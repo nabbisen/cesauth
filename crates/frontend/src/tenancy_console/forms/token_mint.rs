@@ -15,6 +15,8 @@
 //! ADR-002 / ADR-003.
 
 use crate::escape;
+use cesauth_core::i18n::MessageKey;
+use super::tenant_set_status::text;
 use cesauth_core::admin::types::{AdminPrincipal, Role as AdminRole};
 use cesauth_core::routes::tenancy_console as routes;
 use cesauth_core::types::User;
@@ -53,10 +55,7 @@ pub fn form_page(
   <form method="post" action="{action_url}">
     <fieldset>
       <legend>Admin role for the resulting token</legend>
-      <p class="muted">The role applies to the token itself (operator
-         affordances on the tenant-admin surface). Distinct from this
-         user's role assignments, which gate <code>check_permission</code>
-         decisions on the tenant-scoped HTTP API.</p>
+      <p class="muted">{role_note}</p>
       <p><input type="radio" id="r_readonly"   name="role" value="read_only"  {cr}> <label for="r_readonly">  <code>read_only</code></label></p>
       <p><input type="radio" id="r_security"   name="role" value="security"   {cs}> <label for="r_security">  <code>security</code></label></p>
       <p><input type="radio" id="r_operations" name="role" value="operations" {co}> <label for="r_operations"><code>operations</code></label></p>
@@ -83,6 +82,7 @@ pub fn form_page(
         name  = escape(input.name),
         error = render_error(input.error),
         csrf  = escape(input.csrf),
+        role_note = text(MessageKey::TenantUserTokenRoleNote),
     );
     tenancy_console_frame(&title, principal.role, principal.name.as_deref(),
                           TenancyConsoleTab::UserRoleAssignments, &body)
@@ -162,9 +162,8 @@ pub fn applied_page(
     let body = format!(
         r##"<section aria-label="Result" class="ok">
   <h3>Mint succeeded</h3>
-  <p>The user-bound admin token below grants its bearer
-     <code>{role}</code> affordances at this user's tenant.
-     <strong>Copy it now</strong> — cesauth stores only its hash;
+  <p>A <code>{role}</code> token of this user. {role_note}</p>
+  <p><strong>Copy it now</strong> — cesauth stores only its hash;
      refreshing this page loses the plaintext for good.</p>
   <p>
     <code style="display: block; padding: 12px; background: #f5f5f5; word-break: break-all;">{token}</code>
@@ -178,6 +177,7 @@ pub fn applied_page(
 </section>"##,
         token  = escape(plaintext),
         role   = role_label(role),
+        role_note = text(MessageKey::TenantUserTokenRoleNote),
         tslug  = escape(tenant_slug),
         // RFC 108 escape contract.
         done_url = escape(&routes::user_role_assignments(&subject_user.id)),

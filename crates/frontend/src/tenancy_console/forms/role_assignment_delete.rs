@@ -4,6 +4,8 @@
 //! each row grows a "Revoke" link.
 
 use crate::escape;
+use cesauth_core::i18n::MessageKey;
+use super::tenant_set_status::text;
 use cesauth_core::admin::types::AdminPrincipal;
 use cesauth_core::authz::types::{RoleAssignment, Scope};
 use cesauth_core::routes::tenancy_console as routes;
@@ -33,7 +35,7 @@ pub fn confirm_page(
   </tbody></table>
   <p role="status" class="critical">
     <span class="badge warn">caution</span>
-    The user immediately loses any permission granted by this assignment. Their session is not invalidated; ongoing sessions retain whatever they cached, but new <code>check_permission</code> calls return Denied.
+    {effect}
   </p>
 </section>
 <section aria-label="Apply">
@@ -53,6 +55,7 @@ pub fn confirm_page(
         granted_by = escape(&assignment.granted_by),
         granted_at = cesauth_core::util::format_unix_as_iso8601(assignment.granted_at),
         aid        = escape(&assignment.id),
+        effect     = text(MessageKey::RoleRevokeEffectNote),
         csrf       = escape(csrf),
     );
     tenancy_console_frame(&title, principal.role, principal.name.as_deref(), TenancyConsoleTab::UserRoleAssignments, &body)
@@ -110,13 +113,15 @@ mod tests {
     }
 
     #[test]
-    fn warning_explains_session_handoff_semantics() {
+    fn warning_says_what_stops_and_what_stays() {
         let a = RoleAssignment {
             id: "a".into(), user_id: "u".into(), role_id: "r".into(),
             scope: Scope::Tenant { tenant_id: "t".into() },
             granted_by: "x".into(), granted_at: 0, expires_at: None,
         };
         let html = confirm_page(&p(), "u", &a, "tenant_admin", "tok-1");
-        assert!(html.contains("session is not invalidated"));
+        assert!(html.contains("they stay signed in"));
+        assert!(html.contains("other assignments still apply"));
+        assert!(!html.contains("cached"));
     }
 }

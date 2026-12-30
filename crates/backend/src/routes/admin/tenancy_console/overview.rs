@@ -28,6 +28,8 @@ use cesauth_frontend::tenancy_console::overview::{OverviewCounts, PlanBreakdownR
 use serde::Deserialize;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::tenancy_console::forms::common::require_view;
+
 
 pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     let locale = crate::i18n::resolve_locale(&req);
@@ -37,7 +39,7 @@ pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
 }
 
 pub async fn page_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let _admin = match crate::routes::admin::operator_json_api::resolve_admin(&req, &ctx).await? {
+    let _admin = match require_view(&req, &ctx.env).await? {
         Ok(a)  => a,
         Err(r) => return Ok(r),
     };

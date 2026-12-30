@@ -2,6 +2,7 @@
 //! append-only change log for a tenant's subscription.
 
 use crate::escape;
+use cesauth_core::i18n::{lookup, Locale, MessageKey};
 use cesauth_core::admin::types::AdminPrincipal;
 use cesauth_core::billing::types::{SubscriptionHistoryEntry, SubscriptionStatus};
 use cesauth_core::routes::tenancy_console as routes;
@@ -74,11 +75,9 @@ fn render_table(entries: &[SubscriptionHistoryEntry]) -> String {
   </thead><tbody>
 {body}
   </tbody></table>
-  <p class="muted">Events are append-only: each plan or status change
-    inserts one row in <code>subscription_history</code> via the
-    <code>POST /api/v1/tenants/:tid/subscription/...</code> handlers.
-    Reverse-chronological — newest first.</p>
-</section>"##
+  <p class="muted">{note}</p>
+</section>"##,
+        note = escape(lookup(MessageKey::SubscriptionHistoryNote, Locale::En))
     )
 }
 
@@ -135,6 +134,14 @@ mod tests {
         let pos_plan   = html.find("plan_changed").unwrap();
         assert!(pos_status < pos_plan,
             "newer event must render first; got status@{pos_status} plan@{pos_plan}");
+    }
+
+    /// The console writes these entries too, not only the API.
+    #[test]
+    fn the_note_names_no_writer() {
+        let html = subscription_history_page(&p(), "t-acme", "acme", &[]);
+        assert!(html.contains("Entries are only ever added, never changed."));
+        assert!(!html.contains("/api/v1"));
     }
 
     #[test]

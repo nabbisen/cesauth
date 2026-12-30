@@ -1,6 +1,6 @@
 # RFC 152 — The admin surfaces' documented CSRF control is not the real one
 
-**Status on 2026-12-29.** Accepted. **Halves A, B, C and stage 1 of half D have shipped** (v0.86.3, v0.90.0, v0.91.0, v0.92.1). **Open:** 18 routes marked `N/A (bearer)` that also accept the admin cookie, and two that name `SameSite=Strict` as their only protection.
+**Status on 2026-12-29.** Accepted. **Halves A, B, C and stage 1 of half D have shipped** (v0.86.3, v0.90.0, v0.91.0, v0.92.1). **Open:** 18 routes marked `N/A (bearer)` that also accept the admin cookie. The two that named `SameSite=Strict` as their only protection, the tenant suspend and restore routes, are removed by RFC 189.
 
 **Status until then.** **Accepted** 2026-10-27. **Half A SHIPPED in v0.86.3** (patch —
 the document made true, the real control pinned). **Half B dispatched

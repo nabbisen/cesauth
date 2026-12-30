@@ -4,6 +4,7 @@ use cesauth_frontend::tenant_admin::overview::TenantOverviewCounts;
 use serde::Deserialize;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::routes::admin::tenant_admin::{gate, json_api};
 
 /// `GET /admin/t/:slug` — Leptos HTML shell (v0.79.6).
@@ -24,15 +25,18 @@ pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
 pub async fn page_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     let ctx_ta = match json_api::resolve_ctx(&req, &ctx).await? {
         Ok(c)  => c,
-        Err(_) => return Response::error("Unauthorized", 401),
+        Err(r) => return json_api::refusal(r),
     };
-    if let Err(_) = gate::check_read(
+    if let Err(r) = gate::check_read(
         &ctx_ta,
         cesauth_core::authz::types::PermissionCatalog::TENANT_READ,
         &ctx,
-    ).await? { return Response::error("Forbidden", 403); }
+    ).await? { return Ok(r); }
 
-    let counts = read_counts(&ctx.env, &ctx_ta.tenant.id).await.unwrap_or_default();
+    let counts = match lookup::read(read_counts(&ctx.env, &ctx_ta.tenant.id).await) {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
     let mut resp = Response::from_json(&serde_json::json!({
         "tenant": ctx_ta.tenant,
         "counts": counts,
@@ -51,50 +55,44 @@ struct CountRow { c: i64 }
 #[derive(Deserialize)]
 struct PlanSlugRow { slug: String }
 
-async fn read_counts(env: &worker::Env, tenant_id: &str)
-    -> std::result::Result<TenantOverviewCounts, ()>
-{
+async fn read_counts(env: &worker::Env, tenant_id: &str) -> Result<TenantOverviewCounts> {
     let mut counts = TenantOverviewCounts::default();
     counts.organizations = scalar_count(env,
         "SELECT COUNT(*) AS c FROM organizations \
          WHERE tenant_id = ?1 AND status != 'deleted'",
-        tenant_id).await.unwrap_or(0);
+        tenant_id).await?;
     counts.users = scalar_count(env,
         "SELECT COUNT(*) AS c FROM users \
          WHERE tenant_id = ?1 AND status != 'deleted'",
-        tenant_id).await.unwrap_or(0);
+        tenant_id).await?;
     counts.groups = scalar_count(env,
         "SELECT COUNT(*) AS c FROM groups \
          WHERE tenant_id = ?1 AND status != 'deleted'",
-        tenant_id).await.unwrap_or(0);
+        tenant_id).await?;
 
     // Current plan: most-recent active subscription's plan slug.
-    counts.current_plan = read_current_plan(env, tenant_id).await.ok();
+    counts.current_plan = read_current_plan(env, tenant_id).await?;
 
     Ok(counts)
 }
 
-async fn scalar_count(env: &worker::Env, sql: &str, tenant_id: &str)
-    -> std::result::Result<i64, ()>
-{
-    let db = env.d1("DB").map_err(|_| ())?;
-    let row: Option<CountRow> = db.prepare(sql)
-        .bind(&[tenant_id.into()]).map_err(|_| ())?
-        .first(None).await.map_err(|_| ())?;
+async fn scalar_count(env: &worker::Env, sql: &str, tenant_id: &str) -> Result<i64> {
+    let row: Option<CountRow> = env.d1("DB")?.prepare(sql)
+        .bind(&[tenant_id.into()])?
+        .first(None).await?;
     Ok(row.map(|r| r.c).unwrap_or(0))
 }
 
-async fn read_current_plan(env: &worker::Env, tenant_id: &str)
-    -> std::result::Result<String, ()>
-{
-    let db = env.d1("DB").map_err(|_| ())?;
+/// `None` when the tenant has no active subscription.
+async fn read_current_plan(env: &worker::Env, tenant_id: &str) -> Result<Option<String>> {
+    let db = env.d1("DB")?;
     let row: Option<PlanSlugRow> = db.prepare(
         "SELECT p.slug AS slug \
          FROM subscriptions s JOIN plans p ON p.id = s.plan_id \
          WHERE s.tenant_id = ?1 AND s.status = 'active' \
          ORDER BY s.started_at DESC LIMIT 1"
     )
-        .bind(&[tenant_id.into()]).map_err(|_| ())?
-        .first(None).await.map_err(|_| ())?;
-    row.map(|r| r.slug).ok_or(())
+        .bind(&[tenant_id.into()])?
+        .first(None).await?;
+    Ok(row.map(|r| r.slug))
 }

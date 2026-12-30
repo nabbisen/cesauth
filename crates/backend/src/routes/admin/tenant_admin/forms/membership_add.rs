@@ -30,6 +30,7 @@ use cesauth_frontend::tenant_admin::forms::membership_add as ui;
 use time::OffsetDateTime;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::auth;
 use crate::routes::admin::console::render;
@@ -54,7 +55,7 @@ pub async fn form_tenant<D>(req: Request, ctx: RouteContext<D>) -> Result<Respon
 pub async fn form_tenant_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     let _ctx_ta = match super::super::json_api::resolve_ctx(&req, &ctx).await? {
         Ok(c)  => c,
-        Err(_) => return Response::error("Unauthorized", 401),
+        Err(r) => return super::super::json_api::refusal(r),
     };
     super::super::json_api::csrf_json()
 }
@@ -163,9 +164,9 @@ async fn gate_for_org<D>(
         None    => return Ok(Err(Response::error("missing organization id", 400)?)),
     };
     let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-    let org = match orgs.get(&oid).await {
-        Ok(Some(o)) => o,
-        _ => return Ok(Err(Response::error("organization not found", 404)?)),
+    let org = match lookup::one(orgs.get(&oid).await, "organization not found") {
+        Ok(v)  => v,
+        Err(r) => return Ok(Err(r.respond()?)),
     };
     if org.tenant_id != ctx_ta.tenant.id {
         return Ok(Err(Response::error(
@@ -287,9 +288,9 @@ async fn gate_for_group<D>(
         None    => return Ok(Err(Response::error("missing group id", 400)?)),
     };
     let groups = CloudflareGroupRepository::new(&ctx.env);
-    let group = match groups.get(&gid).await {
-        Ok(Some(g)) => g,
-        _ => return Ok(Err(Response::error("group not found", 404)?)),
+    let group = match lookup::one(groups.get(&gid).await, "group not found") {
+        Ok(v)  => v,
+        Err(r) => return Ok(Err(r.respond()?)),
     };
     if group.tenant_id != ctx_ta.tenant.id {
         return Ok(Err(Response::error(
@@ -390,11 +391,10 @@ async fn verify_user_in_tenant(
     env: &worker::Env, user_id: &str, tenant_id: &str,
 ) -> Result<Option<Response>> {
     let users = CloudflareUserRepository::new(env);
-    match users.find_by_id(user_id).await {
-        Ok(Some(u)) if u.tenant_id == tenant_id => Ok(None),
-        Ok(Some(_)) => Ok(Some(Response::error(
+    match lookup::one(users.find_by_id(user_id).await, "user not found") {
+        Ok(u) if u.tenant_id == tenant_id => Ok(None),
+        Ok(_)  => Ok(Some(Response::error(
             "target user belongs to a different tenant", 403)?)),
-        Ok(None)    => Ok(Some(Response::error("user not found", 404)?)),
-        Err(_)      => Ok(Some(Response::error("storage error", 500)?)),
+        Err(r) => Ok(Some(r.respond()?)),
     }
 }

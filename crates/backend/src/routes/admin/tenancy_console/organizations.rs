@@ -11,14 +11,15 @@ use cesauth_frontend::tenancy_console::organization_detail_page;
 use cesauth_frontend::tenancy_console::organizations::OrganizationDetailInput;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::routes::admin::console::render;
+use crate::routes::admin::tenancy_console::forms::common::require_view;
 
 /// **RFC 145 cycle 3.** Used to return the Leptos shell with no
 /// matching `app.rs` route — HTTP 200 rendering `<NotFound/>`.
-/// Read-only, same as the tenant/organization list pages: `resolve_admin`
-/// only, no `ensure_role_allows` (ViewTenancy is open to every valid role).
+/// Read-only: `ViewTenancy`, which every role has.
 pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let _admin = match crate::routes::admin::operator_json_api::resolve_admin(&req, &ctx).await? {
+    let admin = match require_view(&req, &ctx.env).await? {
         Ok(a)  => a,
         Err(r) => return Ok(r),
     };
@@ -28,18 +29,23 @@ pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
         None    => return Response::error("missing organization id", 400),
     };
     let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-    let org = match orgs.get(&oid).await {
-        Ok(Some(o)) => o,
-        Ok(None)    => return Response::error("organization not found", 404),
-        Err(_)      => return Response::error("storage error", 500),
+    let org = match lookup::one(orgs.get(&oid).await, "organization not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
 
     let groups_repo = CloudflareGroupRepository::new(&ctx.env);
-    let groups = groups_repo.list_for_organization(&org.id).await.unwrap_or_default();
+    let groups = match lookup::read(groups_repo.list_for_organization(&org.id).await) {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
     let members_repo = CloudflareMembershipRepository::new(&ctx.env);
-    let members = members_repo.list_organization_members(&org.id).await.unwrap_or_default();
+    let members = match lookup::read(members_repo.list_organization_members(&org.id).await) {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
 
-    render::html_response(|| organization_detail_page(&_admin, &OrganizationDetailInput {
+    render::html_response(|| organization_detail_page(&admin, &OrganizationDetailInput {
         organization: &org,
         groups:       &groups,
         members:      &members,

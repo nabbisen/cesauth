@@ -21,13 +21,13 @@ pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
 pub async fn page_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     let ctx_ta = match json_api::resolve_ctx(&req, &ctx).await? {
         Ok(c)  => c,
-        Err(_) => return Response::error("Unauthorized", 401),
+        Err(r) => return json_api::refusal(r),
     };
-    if let Err(_) = gate::check_read(
+    if let Err(r) = gate::check_read(
         &ctx_ta,
         cesauth_core::authz::types::PermissionCatalog::TENANT_READ,
         &ctx,
-    ).await? { return Response::error("Forbidden", 403); }
+    ).await? { return Ok(r); }
     let mut resp = Response::from_json(&serde_json::json!({
         "tenant": ctx_ta.tenant,
     }))?;

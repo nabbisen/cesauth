@@ -44,7 +44,7 @@ Version numbers after the next release are a plan, not a promise.
 | RFC 163 | patch | **The duplicate-route test misses routes** written with a space before the bracket. Fix the search and make it fail when it finds nothing. |
 | RFC 171 Q2 | patch | **Compare the in-memory adapter with D1** on every documented error. They have disagreed before, and all tests were green. |
 | RFC 183 | patch | **Try Kani on the two TOTP obligations**, nothing more. Either result removes `verification/` and its check in `drift-scan.sh`. |
-| RFC 152 half D | patch | **Twenty admin routes rest on `SameSite=Strict` alone** for CSRF: 18 that also accept the admin cookie, and two that suspend and restore a tenant. |
+| RFC 152 half D | patch | **Eighteen admin routes rest on `SameSite=Strict` alone** for CSRF: they also accept the admin cookie. |
 | any release | patch | **Check that no CORS header is ever sent.** Four routes rely on that for CSRF protection, and nothing guards it. |
 | any release | patch | **Check the audit column of `route-contracts.md`** against the handlers. It was corrected by hand on 2026-12-29 and can drift again. |
 | any release | patch | **Find CSRF mechanisms that no route uses any more** in `route-contracts-check.sh`, as is done for the exemption lists. |

@@ -90,8 +90,6 @@ pub mod tenancy_console {
     pub const TENANTS:        &str = "/admin/tenancy/tenants";
     pub const TENANTS_NEW:    &str = "/admin/tenancy/tenants/new";
     pub fn tenant(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}") }
-    pub fn tenant_suspend(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}/suspend") }
-    pub fn tenant_restore(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}/restore") }
     pub fn tenant_status(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}/status") }
     pub fn tenant_orgs_new(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}/organizations/new") }
     pub fn tenant_groups_new(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}/groups/new") }

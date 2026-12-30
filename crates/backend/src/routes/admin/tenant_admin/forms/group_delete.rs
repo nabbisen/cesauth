@@ -14,6 +14,7 @@ use cesauth_frontend::tenant_admin::forms::group_delete::{form_page, preview_pag
 use time::OffsetDateTime;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::auth;
 use crate::routes::admin::console::render;
@@ -48,10 +49,9 @@ async fn gate_and_load_group<D>(
         None    => return Ok(Err(Response::error("missing group id", 400)?)),
     };
     let groups = CloudflareGroupRepository::new(&ctx.env);
-    let group = match groups.get(&gid).await {
-        Ok(Some(g)) => g,
-        Ok(None)    => return Ok(Err(Response::error("group not found", 404)?)),
-        Err(_)      => return Ok(Err(Response::error("storage error", 500)?)),
+    let group = match lookup::one(groups.get(&gid).await, "group not found") {
+        Ok(v)  => v,
+        Err(r) => return Ok(Err(r.respond()?)),
     };
 
     // Defense in depth: verify the group belongs to the user's
@@ -68,9 +68,9 @@ async fn gate_and_load_group<D>(
         }
         GroupParent::Organization { organization_id } => {
             let orgs = CloudflareOrganizationRepository::new(&ctx.env);
-            let org = match orgs.get(organization_id).await {
-                Ok(Some(o)) => o,
-                _ => return Ok(Err(Response::error("organization not found", 404)?)),
+            let org = match lookup::one(orgs.get(organization_id).await, "organization not found") {
+                Ok(v)  => v,
+                Err(r) => return Ok(Err(r.respond()?)),
             };
             if org.tenant_id != ctx_ta.tenant.id {
                 return Ok(Err(Response::error(
@@ -122,17 +122,18 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     }
 
     if !confirmed(&form) {
-        // Count what would be affected. Best-effort: storage failure
-        // here means we render with 0/0 — better than refusing the
-        // preview. The actual delete is gated on the apply step.
+        // Count what would be affected.
         let assignments = CloudflareRoleAssignmentRepository::new(&ctx.env);
-        let n_assignments = assignments
-            .list_in_scope(&Scope::Group { group_id: group.id.clone() })
-            .await.map(|v| v.len()).unwrap_or(0);
+        let scope = Scope::Group { group_id: group.id.clone() };
+        let n_assignments = match lookup::read(assignments.list_in_scope(&scope).await) {
+            Ok(v)  => v.len(),
+            Err(r) => return r.respond(),
+        };
         let memberships = CloudflareMembershipRepository::new(&ctx.env);
-        let n_memberships = memberships
-            .list_group_members(&group.id)
-            .await.map(|v| v.len()).unwrap_or(0);
+        let n_memberships = match lookup::read(memberships.list_group_members(&group.id).await) {
+            Ok(v)  => v.len(),
+            Err(r) => return r.respond(),
+        };
 
         let (csrf_token, csrf_cookie) = mint_csrf()?;
         let mut resp = render::html_response(|| preview_page(

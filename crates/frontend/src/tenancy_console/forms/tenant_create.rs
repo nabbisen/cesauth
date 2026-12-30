@@ -5,6 +5,8 @@
 //! which have their own preview/confirm flow.
 
 use crate::escape;
+use cesauth_core::i18n::MessageKey;
+use super::tenant_set_status::text;
 use cesauth_core::admin::types::AdminPrincipal;
 use cesauth_core::routes::tenancy_console as routes;
 use cesauth_core::tenancy::service::OwnerHomeOutcome;
@@ -58,10 +60,9 @@ pub fn tenant_created_owner_home_notice(
 ) -> String {
     let explanation = match owner_home {
         OwnerHomeOutcome::KeptExistingHome => format!(
-            "The owner (<code>{owner}</code>) already administers a different \
-             tenant. Moving their home tenant here would have taken away their \
-             access to that tenant, so it was left alone.",
+            "Owner: <code>{owner}</code>. {notice}",
             owner = escape(owner_user_id),
+            notice = text(MessageKey::OwnerKeptExistingHomeNotice),
         ),
         OwnerHomeOutcome::Failed => format!(
             "The owner's (<code>{owner}</code>) home tenant could not be \
@@ -135,7 +136,7 @@ fn render_form(slug: &str, display_name: &str, owner_user_id: &str, csrf: &str) 
 }
 
 fn render_help() -> String {
-    r##"<section aria-label="Help" class="muted">
+    format!(r##"<section aria-label="Help" class="muted">
   <h3>Notes</h3>
   <ul>
     <li>Slug must be lowercase letters, digits, and hyphens. It cannot be changed later.</li>
@@ -143,11 +144,9 @@ fn render_help() -> String {
         operator-driven create flow does not auto-provision users.</li>
     <li>The new tenant starts in <code>active</code> status with the
         owner as a single tenant member with role <code>owner</code>.
-        It has no subscription on file; provision one with
-        <code>POST /api/v1/tenants/:tid/subscription</code> if you
-        need plan-quota enforcement.</li>
+        {no_limits}</li>
   </ul>
-</section>"##.to_owned()
+</section>"##, no_limits = text(MessageKey::NewTenantNoLimitsNote))
 }
 
 #[cfg(test)]
@@ -200,7 +199,7 @@ mod tests {
             &p(), "t-1", "acme", "u-owner", OwnerHomeOutcome::KeptExistingHome,
         );
         assert!(html.contains("was created"), "must say the tenant was created");
-        assert!(html.contains("already administers a different"),
+        assert!(html.contains("home tenant is another one"),
             "must explain why the home was left alone");
         assert!(html.contains("cannot open this tenant's"),
             "must say the owner cannot open the console");

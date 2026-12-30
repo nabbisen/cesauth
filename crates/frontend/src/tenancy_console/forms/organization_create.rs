@@ -4,6 +4,8 @@
 //! organization status change, which has its own preview/confirm flow.
 
 use crate::escape;
+use cesauth_core::i18n::MessageKey;
+use super::tenant_set_status::text;
 use cesauth_core::admin::types::AdminPrincipal;
 use cesauth_core::routes::tenancy_console as routes;
 use cesauth_core::tenancy::types::Tenant;
@@ -44,16 +46,17 @@ pub fn organization_create_form(
   <h3>Notes</h3>
   <ul>
     <li>The slug is unique within the tenant. It cannot be changed later.</li>
-    <li>The new organization starts in <code>active</code> status with no members.
-        Memberships are added via <code>POST /api/v1/organizations/:oid/memberships</code>.</li>
-    <li>Quota: this tenant's plan caps the number of organizations.
-        If you hit the limit, the create returns 409.</li>
+    <li>The new organization starts in <code>active</code> status.</li>
+    <li>{members}</li>
+    <li>{limit}</li>
   </ul>
 </section>"##,
         // RFC 108 escape contract.
         back_url   = escape(&routes::tenant(&tenant.id)),
         action_url = escape(&routes::tenant_orgs_new(&tenant.id)),
         csrf = escape(csrf),
+        members = text(MessageKey::OrganizationMembersAddedOnItsPage),
+        limit = text(MessageKey::OrganizationLimitNote),
         error = match error {
             None => String::new(),
             Some(msg) => format!(
@@ -91,8 +94,10 @@ mod tests {
     }
 
     #[test]
-    fn quota_is_mentioned_in_help() {
+    fn help_says_what_the_form_does_at_the_limit() {
         let html = organization_create_form(&p(), &t(), "", "", None, "tok-1");
-        assert!(html.contains("Quota"));
+        assert!(html.contains("the form says so and creates nothing"));
+        assert!(!html.contains("409"));
+        assert!(!html.contains("/api/v1"));
     }
 }

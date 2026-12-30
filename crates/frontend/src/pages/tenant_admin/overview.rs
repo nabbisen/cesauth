@@ -95,13 +95,22 @@ fn admin_error_message(error: &str) -> &'static str {
     }
 }
 
+/// The heading over that message. Only a refusal (401, 403) is "Access
+/// denied"; a tenant that could not be loaded is not one.
+fn admin_error_heading(error: &str) -> &'static str {
+    if error == "unauthorized" {
+        "Access denied"
+    } else {
+        "This page could not be loaded"
+    }
+}
+
 #[component]
 fn AdminError(error: String) -> impl IntoView {
     view! {
         <div role="alert">
-            <h1>"Access denied"</h1>
+            <h1>{admin_error_heading(&error)}</h1>
             <p>{admin_error_message(&error)}</p>
-            <p><a href="/admin/tenancy">"Back to tenancy console"</a></p>
         </div>
     }
 }
@@ -142,11 +151,17 @@ mod tests {
     }
 
     #[test]
+    fn only_a_refusal_is_headed_access_denied() {
+        assert_eq!(admin_error_heading("unauthorized"), "Access denied");
+        assert_eq!(admin_error_heading("http 404"), "This page could not be loaded");
+        assert_eq!(admin_error_heading("http 503"), "This page could not be loaded");
+    }
+
+    #[test]
     fn any_other_error_gets_the_generic_message() {
-        // This is what a visitor actually saw for the broken URL: not
+        // This is what a visitor saw for the broken URL: not
         // "unauthorized" (the 404 never set that string), the generic
-        // message -- "Access denied" over a 404 that has nothing to do
-        // with access.
+        // message.
         assert_eq!(admin_error_message("http 404"), "An error occurred.");
     }
 }

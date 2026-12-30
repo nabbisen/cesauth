@@ -134,12 +134,16 @@ and "redirect" only after that.
 
 ## Admin — system tenancy console (`/admin/tenancy`)
 
+A `GET` that returns tenancy data needs a role with `ViewTenancy`; the shells
+of the browser-app pages hold no data. The forms and everything that changes
+something need `ManageTenancy`; creating a token for a user needs
+`ManageAdminTokens` instead. A read that fails answers 500, not 404 or an
+empty page.
+
 | Method | Path | Actor | Audit kind | View / template | Rendering | Rendering test | CSRF |
 |---|---|---|---|---|---|---|---|
 | GET | `/admin/tenancy` | System admin | none | tenancy overview | client | n/a | N/A (GET) |
 | GET | `/admin/tenancy.json` | System admin | none | JSON (`tenant_count`) | n/a | n/a | N/A (GET) |
-| POST | `/admin/tenancy/tenants/:id/suspend` | System admin | `tenant_status_changed` | redirect | client | n/a | N/A (SameSite=Strict) |
-| POST | `/admin/tenancy/tenants/:id/restore` | System admin | `tenant_status_changed` | redirect | client | n/a | N/A (SameSite=Strict) |
 | GET | `/admin/tenancy/tenants` | System admin | none | tenant list | client | n/a | N/A (GET) |
 | GET | `/admin/tenancy/tenants.json` | System admin | none | JSON (`tenants`) | n/a | n/a | N/A (GET) |
 | GET | `/admin/tenancy/tenants/:tid` | System admin | none | tenant detail | client | n/a | N/A (GET) |
@@ -183,18 +187,6 @@ and "redirect" only after that.
 | POST | `/admin/tenancy/role_assignments/:id/delete` | System admin | `role_revoked` | redirect | client | n/a | required |
 | GET | `/admin/tenancy/users/:uid/tokens/new` | System admin | none | mint-token form | server | `tenancy_console::tests::rfc145_cycle3::token_mint_form_renders_the_real_page` | N/A (GET) |
 | POST | `/admin/tenancy/users/:uid/tokens/new` | System admin | `admin_token_created` | preview, then a page showing the token once | client | n/a | required |
-
-**`POST .../tenants/:id/suspend` and `.../tenants/:id/restore` have no
-caller.** Neither handler reads a form body, and no view in
-`crates/frontend/src` posts to either path
-(`cesauth_core::routes::tenant_suspend`/`tenant_restore` are referenced
-nowhere outside their own definitions) — they are superseded by
-`tenant_set_status.rs`'s preview/confirm flow. Their `N/A (SameSite=Strict)`
-cells above are true, not unexamined: RFC 152 half B stage 1's review and RFC
-166's census both record this as a third category — a registered route no
-caller invokes — distinct from either gate's own blind spot (E4 passes
-because the routes *are* registered; E5 cannot see them because a form
-`POST` is not a `.json` fetch).
 
 ## Admin — tenant-admin console (`/admin/t/:slug`)
 

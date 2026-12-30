@@ -24,6 +24,7 @@
 pub mod admin_login;
 pub mod auth;
 pub mod console;
+pub mod lookup;
 pub mod operator_json_api;
 pub mod legacy;
 pub mod tenancy_console;

@@ -11,6 +11,7 @@ use cesauth_frontend::tenancy_console::forms::tenant_set_status::{confirm_page, 
 use time::OffsetDateTime;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::audit::{self, EventKind};
 use crate::routes::admin::console::render;
 use crate::routes::admin::tenancy_console::forms::common::{
@@ -28,9 +29,9 @@ pub async fn form<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
         return Response::error("not found", 404);
     };
     let tenants = CloudflareTenantRepository::new(&ctx.env);
-    let tenant = match tenants.get(&tid).await {
-        Ok(Some(t)) => t,
-        _           => return Response::error("not found", 404),
+    let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| form_page(&principal, &tenant, None, "", None, &csrf_token))?;
@@ -59,9 +60,9 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
         _ => {
             // Render form with error.
             let tenants = CloudflareTenantRepository::new(&ctx.env);
-            let tenant = match tenants.get(&tid).await {
-                Ok(Some(t)) => t,
-                _           => return Response::error("not found", 404),
+            let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+                Ok(v)  => v,
+                Err(r) => return r.respond(),
             };
             let (csrf_token, csrf_cookie) = mint_csrf()?;
             let mut resp = render::html_response(|| form_page(
@@ -74,9 +75,9 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     let reason = form.get("reason").cloned().unwrap_or_default();
     if reason.trim().is_empty() {
         let tenants = CloudflareTenantRepository::new(&ctx.env);
-        let tenant = match tenants.get(&tid).await {
-            Ok(Some(t)) => t,
-            _           => return Response::error("not found", 404),
+        let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+            Ok(v)  => v,
+            Err(r) => return r.respond(),
         };
         let (csrf_token, csrf_cookie) = mint_csrf()?;
         let mut resp = render::html_response(|| form_page(
@@ -87,10 +88,9 @@ pub async fn submit<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Respons
     }
 
     let tenants = CloudflareTenantRepository::new(&ctx.env);
-    let tenant = match tenants.get(&tid).await {
-        Ok(Some(t)) => t,
-        Ok(None)    => return Response::error("not found", 404),
-        Err(_)      => return Response::error("storage error", 500),
+    let tenant = match lookup::one(tenants.get(&tid).await, "not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
 
     if !confirmed(&form) {

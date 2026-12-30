@@ -14,11 +14,13 @@ use cesauth_cf::ports::repo::CloudflareUserRepository;
 use cesauth_core::authz::ports::{RoleAssignmentRepository, RoleRepository};
 use cesauth_core::authz::types::{PermissionCatalog, RoleAssignment, ScopeRef};
 use cesauth_core::ports::repo::UserRepository;
+use cesauth_core::ports::PortError;
 use cesauth_core::i18n::{lookup, Locale, MessageKey};
 use cesauth_core::types::User;
 use cesauth_frontend::tenant_admin::forms::role_assignment_revoke::{form_page, preview_page, RevokeInput};
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup::{self, Refused};
 use crate::audit::{self, EventKind};
 use crate::routes::admin::auth;
 use crate::routes::admin::console::render;
@@ -29,19 +31,22 @@ use crate::routes::admin::tenant_admin::gate;
 use super::role_assignment_grant::{roles_of_the_granter, verify_scope_in_tenant};
 
 async fn fetch_assignment(env: &worker::Env, user_id: &str, id: &str)
-    -> Option<RoleAssignment>
+    -> std::result::Result<RoleAssignment, Refused>
 {
     let repo = CloudflareRoleAssignmentRepository::new(env);
-    repo.list_for_user(user_id).await.unwrap_or_default()
-        .into_iter().find(|a| a.id == id)
+    let rows = lookup::read(repo.list_for_user(user_id).await)?;
+    lookup::one(
+        Ok::<_, PortError>(rows.into_iter().find(|a| a.id == id)),
+        "assignment not found",
+    )
 }
 
-async fn role_label(env: &worker::Env, role_id: &str) -> String {
+async fn role_label(env: &worker::Env, role_id: &str) -> std::result::Result<String, Refused> {
     let roles = CloudflareRoleRepository::new(env);
-    match roles.get(role_id).await.ok().flatten() {
+    Ok(match lookup::read(roles.get(role_id).await)? {
         Some(r) => format!("{} ({})", r.display_name, r.slug),
         None    => role_id.to_owned(),
-    }
+    })
 }
 
 async fn gate_and_load<D>(
@@ -82,10 +87,9 @@ async fn gate_and_load<D>(
 
     // Defense in depth: the user must belong to this tenant.
     let users = CloudflareUserRepository::new(&ctx.env);
-    let user = match users.find_by_id(&user_id).await {
-        Ok(Some(u)) => u,
-        Ok(None)    => return Ok(Err(Response::error("user not found", 404)?)),
-        Err(_)      => return Ok(Err(Response::error("storage error", 500)?)),
+    let user = match lookup::one(users.find_by_id(&user_id).await, "user not found") {
+        Ok(v)  => v,
+        Err(r) => return Ok(Err(r.respond()?)),
     };
     if user.tenant_id != ctx_ta.tenant.id {
         return Ok(Err(Response::error(
@@ -93,8 +97,8 @@ async fn gate_and_load<D>(
     }
 
     let assignment = match fetch_assignment(&ctx.env, &user_id, &id).await {
-        Some(a) => a,
-        None    => return Ok(Err(Response::error("assignment not found", 404)?)),
+        Ok(a)  => a,
+        Err(r) => return Ok(Err(r.respond()?)),
     };
 
     let grantable = match roles_of_the_granter(&ctx.env, &ctx_ta).await? {
@@ -103,10 +107,18 @@ async fn gate_and_load<D>(
     };
     // The scope first: it refuses `system` and other tenants' targets,
     // whatever the role.
-    let revocable = verify_scope_in_tenant(&ctx.env, &assignment.scope, &ctx_ta.tenant.id).await.is_ok()
-        && grantable.iter().any(|r| r.id == assignment.role_id);
+    let in_tenant = match verify_scope_in_tenant(&ctx.env, &assignment.scope, &ctx_ta.tenant.id).await {
+        Ok(())                  => true,
+        Err(r) if r.status < 500 => false,
+        // A failed read is not a reason to say the person may not.
+        Err(r)                  => return Ok(Err(r.respond()?)),
+    };
+    let revocable = in_tenant && grantable.iter().any(|r| r.id == assignment.role_id);
 
-    let label = role_label(&ctx.env, &assignment.role_id).await;
+    let label = match role_label(&ctx.env, &assignment.role_id).await {
+        Ok(v)  => v,
+        Err(r) => return Ok(Err(r.respond()?)),
+    };
     Ok(Ok((ctx_ta, assignment, user, label, revocable)))
 }
 

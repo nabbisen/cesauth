@@ -165,8 +165,15 @@ const STUBS: Record<string, Stub[]> = {
       variant: 'refused',
       at: '/admin/t/acme',
       json: { '/admin/t/acme/detail.json': 403 },
-      ready: (p) => p.getByRole('alert'),
-      links: true,
+      ready: (p) => p.getByRole('heading', { name: 'Access denied' }),
+      links: false,
+    },
+    {
+      variant: 'failed',
+      at: '/admin/t/acme',
+      json: { '/admin/t/acme/detail.json': 500 },
+      ready: (p) => p.getByRole('heading', { name: 'This page could not be loaded' }),
+      links: false,
     },
   ],
   '/admin/t/:slug/users': [{
