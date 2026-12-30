@@ -25,7 +25,7 @@ with it and says more.
 
 RFCs are never deleted, and numbers are never used again.
 [RFC 000](./done/000-rfc-lifecycle-policy.md) has all rules. **Next number:
-189.**
+190.**
 
 **When you move a file**, do it all in one commit: change its status, this
 page and all links to it. `scripts/drift-scan.sh` fails if a link breaks or
@@ -71,6 +71,7 @@ where `Tier` and `Category` are defined as well. RFC 116 did not reach
 | [123](./proposed/123-audit-event-completeness.md) | Audit event completeness for privileged operations |
 | [124](./proposed/124-formal-methods-pilot.md) | Lightweight model-checking pilot (TLA+ on the refresh-token family lifecycle) |
 | [144](./proposed/144-introspection-reveals-family-existence.md) | Introspection reveals that a token family exists |
+| [189](./proposed/189-finish-the-tenancy-console.md) | Finish the tenancy console |
 
 ## Archive
 
