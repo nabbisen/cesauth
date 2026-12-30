@@ -8,7 +8,7 @@ guidance for investigating regressions.  It is the companion to
 
 | Metric | Value | Date |
 |---|---|---|
-| Gzip size before the 0.112.0 version change | 929,672 bytes (35% of budget) | 2026-12 |
+| Gzip size at 0.112.0 | 929,554 bytes (35% of budget) | 2026-12 |
 | Budget | 2.5 MiB (2,621,440 bytes) | RFC 025 |
 | Plan ceiling (Free) | 3.0 MiB | Cloudflare docs |
 | Plan ceiling (Paid) | 10.0 MiB | Cloudflare docs |
