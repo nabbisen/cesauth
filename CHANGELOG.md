@@ -18,6 +18,89 @@ changes will always be called out here.
 
 ---
 
+## [0.112.0] - 2026-12-30
+
+**Minor** — signing in through an application works, admin tokens of tenant
+users stay in their tenant, and the documentation is rewritten.
+
+### What you must do
+
+- **Upgrade if you gave an admin token to a tenant's user.** In earlier
+  versions it also worked on the operator routes. Check the audit log for
+  actions of such tokens outside their tenant.
+- **Scripts that use such a token on operator routes** get 403 now. Give them
+  a token that is not bound to a user.
+- **If tenant administrators cancel or carry out account deletions,** give
+  those people a role with `user:delete`. `role-tenant-admin` does not have
+  it, and the permission is now required.
+- **If you worked around `/userinfo` or `/introspect`,** you can use them
+  again. The registered form of the signing key does not have to change.
+
+There is no new migration. Migration 0020 was corrected; a database that
+already has it is not touched.
+
+### Security
+
+- An admin token bound to a tenant user is refused (403) on every admin route
+  outside `/admin/t/<slug>/`. Before, it had the rights of its admin role on
+  the whole deployment.
+- Cancelling or carrying out an account deletion in the tenant area requires
+  `user:delete`. Before, any user of the tenant with an admin token could.
+- In the tenant area, a person can give or revoke a role only if they hold
+  every permission in it for that tenant. An assignment of scope `system`
+  cannot be revoked there.
+- `POST /magic-link/request` and `/magic-link/verify` accept only the exact
+  media type `application/json` without a CSRF token.
+
+### Fixed
+
+- The first sign-in of a user through an application no longer ends in
+  `invalid_grant` at `/token`.
+- The email form on the sign-in page works, also with a second sign-in tab
+  open.
+- `/userinfo` answers, and `/introspect` recognises access tokens. Checking a
+  token no longer ends in a 500 on the Worker.
+- Migration 0020 works on a database with passkeys.
+- Roles can be revoked on the page in the tenant area.
+- The forms for suspending or deleting a tenant or an organization say what
+  really happens. They promised that sign-ins stop and that a deleted tenant
+  can only be restored with SQL; neither is true.
+- `/admin/login` names the tenant area, not the operator console, when the
+  token belongs to a tenant's user.
+
+### Added
+
+- `GET /login.json` gives the sign-in page its CSRF token.
+
+### Changed
+
+- `POST /admin/login` takes a tenant's user to `/admin/t/<slug>`.
+- Several JSON routes of the consoles answer with the real 403, and a 401 has
+  `WWW-Authenticate`.
+- `/jwks.json` leaves out a registered key that is not a valid Ed25519 key,
+  and always writes base64url without padding.
+- In the tenant area, a role that does not exist gets the same 403 as one that
+  may not be given.
+- The buttons for account deletions are shown only to those who may use them.
+- In `cesauth-core`, `verify` and `verify_for_introspect` take the current
+  time as a parameter.
+
+### Documentation
+
+- The book, the README and the root files were compared with the code and
+  rewritten. New pages: *Known limitations* and *Releasing*.
+- `ROADMAP.md` lists only what is open.
+
+### Security review and checks
+
+Security review: relevant (authentication, authorization, CSRF, a migration);
+see the review of 2026 Q4. Checks in CI: 1,862 tests passed, 0 failed, 4
+ignored, 40 of them for the migrations; 26 browser tests; 198 routes, one new.
+Worker before the version change: 929,672 bytes compressed, 35% of the budget
+(0.111.0: 919,974).
+
+---
+
 ## [0.111.0] - 2026-12-08
 
 **Minor** — three advisories close, a fourth gets a mitigation whose first

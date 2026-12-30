@@ -20,7 +20,7 @@ The name comes from **caesium (Cs)**, the element that defines the second.
   [changelog](https://github.com/nabbisen/cesauth/blob/main/CHANGELOG.md)
   announces it.
 
-All pages were last compared with the code on 2026-12-29, at version 0.111.0.
+All pages were last compared with the code on 2026-12-29, and what 0.112.0 changed on 2026-12-30.
 
 ## Where to start
 

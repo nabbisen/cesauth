@@ -4,7 +4,7 @@ This page lists where the current release does not do what you would
 reasonably expect, and what you can do about it. Read it before you plan
 an integration or a production date.
 
-Last checked against **0.111.0**. "Tested" means observed on a locally
+Last checked against **0.112.0**. "Tested" means observed on a locally
 running Worker. "Read" means found in the source code but not exercised.
 
 ## Signing in

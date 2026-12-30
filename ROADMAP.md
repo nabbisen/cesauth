@@ -2,7 +2,7 @@
 
 What is open, in the order it is planned, and what will not be built.
 
-- **Current release:** 0.111.0 (2026-12-08). The next one is 0.112.0.
+- **Current release:** 0.112.0 (2026-12-30). The next one is 0.113.0.
 - **What does not work today:**
   [Known limitations](docs/src/known-limitations.md).
 - **What changed in each release:** [CHANGELOG.md](CHANGELOG.md).
@@ -25,9 +25,6 @@ Version numbers after the next release are a plan, not a promise.
 
 | Release | Level | Content |
 |---|---|---|
-| 0.112.0 | minor | **Signing in works everywhere.** First sign-in through an application, the mail form, `/userinfo`, `/introspect`, and key problems that end in a 500. |
-| 0.112.0 | minor | **Admin tokens stay within their permissions.** A tenant administrator's token is limited to its tenant, and nobody can give a role that is stronger than their own. |
-| 0.112.0 | minor | **Migration 0020 is safe for a database with passkeys.** See [upgrading](docs/src/deployment/migration-procedures.md#migration-0020-and-existing-passkeys). |
 | 0.113.0 | minor | **Finish the tenancy console.** Slice 2: tenant detail, with `ViewTenancy` checked on the read routes and the design decisions written into a tracked document. Slice 3: the overview counters. |
 | after 0.113.0 | minor | **Ending access really ends it.** Deleting a user, suspending a tenant and retiring a key take effect at once; `allowed_scopes`, session limits and the end date of a role are enforced. See [Known limitations](docs/src/known-limitations.md). |
 | after 0.113.0 | minor | **The remaining known limitations**: "Verify now" after retention, invitations and roles, subscriptions for new tenants, `cesauth-migrate import`, and the status of the repair job. |

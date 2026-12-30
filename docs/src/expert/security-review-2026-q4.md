@@ -255,6 +255,37 @@ of `0.107.0`'s caller tests used dates in the two safe positions of the
 leap-year group — one shared anchor (`1_704_067_200`) across an entire
 suite is one data point.
 
+### F-9: an admin token bound to a tenant user worked on the operator routes
+
+**Severity**: High · **Disposition: fixed in `0.112.0`**
+**Surface**: `crates/backend/src/routes/admin/auth.rs`
+
+ADR-003 separates the two kinds of token, but no route asked which kind it
+had. Such a token had the rights of its admin role on the whole deployment.
+There are now two functions, one for system-wide routes and one for the tenant
+area; the general one is private. A test over all registered routes, and a run
+against a live Worker, hold it.
+
+### F-10: permissions in the tenant area could be missing or widened
+
+**Severity**: High, within one tenant · **Disposition: fixed in `0.112.0`**
+**Surface**: `routes/deletions.rs`, `routes/admin/tenant_admin/forms/role_assignment_*.rs`
+
+Cancelling or carrying out an account deletion checked no permission. And a
+person who may give roles could give themselves any role. Both now ask for the
+permission, and nobody can give or revoke more than they hold.
+
+### F-11: the exception for JSON on the magic-link routes was too wide
+
+**Severity**: Medium · **Disposition: fixed in `0.112.0`**
+**Surface**: `routes/magic_link/{request,verify}.rs`
+
+The CSRF check was skipped for more media types than JSON. They now use the
+same exact comparison as the other routes.
+
+**How they were found**: by comparing the documentation with the code and
+running it. The tests of 0.111.0 were green with all three.
+
 ---
 
 ## Next review
