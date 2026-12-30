@@ -165,8 +165,8 @@ fn role_assignment_delete_confirm_page_renders_the_real_page() {
 }
 
 /// 10. `GET /admin/tenancy/tenants/new` -> `tenant_create::tenant_create_form`.
-/// The shadowed route (handoff §2) — wiring it removes the symptom
-/// (the client router never sees this path once the server renders it).
+/// The shadowed route (handoff §2): the address answers with this form,
+/// not with the tenant-detail page of a tenant called `new`.
 #[test]
 fn tenant_create_form_renders_the_real_page() {
     use super::super::forms::tenant_create::tenant_create_form;

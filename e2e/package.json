@@ -1,7 +1,7 @@
 {
   "name": "cesauth-e2e",
   "version": "0.0.0",
-  "description": "Browser acceptance harness for cesauth (RFC 131 R5). Public pages only, unauthenticated.",
+  "description": "Browser acceptance harness for cesauth (RFC 131 R5). No spec signs in.",
   "private": true,
   "scripts": {
     "test": "playwright test",

@@ -11,7 +11,6 @@ running Worker. "Read" means found in the source code but not exercised.
 
 | What happens | Basis | What you can do |
 |---|---|---|
-| **Some links end at "Page not found".** "Create tenant" opens an empty "Tenant details" page instead. This concerns links from lists and overviews to forms and detail pages, for operators and tenant administrators. | Tested | Reload the page: the address is right. |
 | `/admin/tenancy` shows neither the members of a group nor deleted tenants and organizations. | Read | To restore one, open `/admin/tenancy/tenants/<id>/status` or `/admin/tenancy/organizations/<id>/status`. |
 
 ## Signing in

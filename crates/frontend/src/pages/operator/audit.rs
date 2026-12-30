@@ -458,13 +458,13 @@ pub fn ConsoleAudit() -> impl IntoView {
                 <nav aria-label="pagination">
                     <p>
                         <Show when=move || has_newer.get()>
-                            <a href="#" on:click=on_newer>{lookup(MessageKey::AuditViewerNewerLink, locale)}</a>
+                            <button type="button" class="secondary" on:click=on_newer>{lookup(MessageKey::AuditViewerNewerLink, locale)}</button>
                         </Show>
                         <Show when=move || has_newer.get() && older_cursor.get().is_some()>
                             " · "
                         </Show>
                         <Show when=move || older_cursor.get().is_some()>
-                            <a href="#" on:click=on_older>{lookup(MessageKey::AuditViewerOlderLink, locale)}</a>
+                            <button type="button" class="secondary" on:click=on_older>{lookup(MessageKey::AuditViewerOlderLink, locale)}</button>
                         </Show>
                     </p>
                 </nav>

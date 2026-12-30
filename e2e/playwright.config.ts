@@ -18,10 +18,11 @@ import { defineConfig, devices } from '@playwright/test';
  * build and startup failures inside a test-runner timeout. The CI job starts
  * it explicitly and fails on the server's own output if it does not come up.
  *
- * **Unauthenticated, public pages only** (R5 handoff §7). A gate that needs a
- * session is a gate that gets disabled the first time session handling
- * changes — the same reasoning that keeps `runtime-smoke-check.sh` to 401
- * assertions rather than logging in.
+ * **No spec signs in** (R5 handoff §7). A gate that needs a session is a gate
+ * that gets disabled the first time session handling changes — the same
+ * reasoning that keeps `runtime-smoke-check.sh` to 401 assertions rather than
+ * logging in. Pages behind a sign-in are tested with stubbed data
+ * (`links.spec.ts`).
  *
  * `retries: 0`, in CI too. RFC 131 R5's §8 buys one release of observation to
  * find out whether this suite flakes; retries would hide exactly the data

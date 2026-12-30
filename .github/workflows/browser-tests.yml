@@ -27,10 +27,11 @@ name: Browser tests
 # test is deleted. The gate is not made non-blocking again.** An indefinitely
 # non-blocking gate is decoration.
 #
-# Scope: public, unauthenticated pages only (handoff §7) — `/` and `/login`,
-# which are the only routes in route-contracts.md whose actor is `Anonymous`.
-# A gate that needs a session gets disabled the first time session handling
-# changes. Authenticated screens arrive with RFC 131 R3.
+# Scope: no spec signs in (handoff §7). A gate that needs a session gets
+# disabled the first time session handling changes. `/` and `/login`, the only
+# routes in route-contracts.md whose actor is `Anonymous`, are tested as they
+# are served; `links.spec.ts` tests the pages behind a sign-in with the same
+# shell and stubbed data.
 #
 # RFC 130 M2b: the toolchain version below must match rust-toolchain.toml
 # (repo root) and every other workflow listed in that file's header comment.

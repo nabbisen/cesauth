@@ -22,10 +22,10 @@ use crate::routes::admin::tenancy_console::forms::common::{
 /// `path!("/admin/tenancy/tenants/:tid")` captured the literal `new`,
 /// so a system admin landed on the tenant-detail page for a tenant
 /// whose id is the string `"new"`: a different, plausible-looking page,
-/// not an absence. Wiring this GET to the real form removes the
-/// symptom (the client router never sees this path once the server
-/// renders it first), but the shadow in `app.rs` stays latent — see
-/// the cycle report for why that is §3's gate to catch, not this fix.
+/// not an absence. Wiring this GET to the real form removed that for
+/// the address opened directly. A click on a link to it still ran into
+/// the shadow in `app.rs` until RFC 189 left links to the browser
+/// (`leave_links_to_the_browser` there).
 pub async fn form<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     let principal = match require_manage(&req, &ctx.env).await? {
         Ok(p) => p, Err(r) => return Ok(r),

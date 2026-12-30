@@ -8,9 +8,10 @@
 //! ## Route ownership
 //!
 //! `leptos_router` handles URL parsing and renders the matching
-//! `<Route>` component.  The backend still owns the initial HTTP
-//! response (returning the HTML shell); the router takes over all
-//! subsequent navigation.
+//! `<Route>` component.  It does not navigate: every page is an address
+//! the Worker answers, and a click on a link loads it from there
+//! ([`leave_links_to_the_browser`]).  A link is therefore only for going
+//! somewhere; something that acts on the page is a `<button>`.
 //!
 //! ## Adding a new screen
 //!
@@ -70,11 +71,47 @@ pub fn mounted_locale() -> cesauth_core::i18n::Locale {
         .unwrap_or_default()
 }
 
+// ─── Links ───────────────────────────────────────────────────────────────────
+
+/// Links are the browser's, not the router's (RFC 189 §3.1).
+///
+/// The Worker checks the sign-in, chooses the language and sets the title of
+/// every page, and many pages are not in the router at all. `leptos_router`
+/// listens for clicks on `window`; this listener sits on `document`, which a
+/// click reaches first, and stops a click on a link there. The browser then
+/// follows the link as usual.
+///
+/// `on:click` handlers are not affected: Leptos puts them on their own
+/// elements. Its `delegation` feature, which would move them to `window`, is
+/// off, and turning it on would silence a handler inside a link.
+fn leave_links_to_the_browser() {
+    use wasm_bindgen::{closure::Closure, JsCast};
+
+    let listener = Closure::<dyn Fn(web_sys::Event)>::new(|ev: web_sys::Event| {
+        let on_a_link = ev.target()
+            .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+            .and_then(|el| el.closest("a[href]").ok().flatten())
+            .is_some();
+        if on_a_link {
+            ev.stop_propagation();
+        }
+    });
+    web_sys::window()
+        .and_then(|w| w.document())
+        .expect("no `document` — not running in a browser")
+        .add_event_listener_with_callback("click", listener.as_ref().unchecked_ref())
+        .expect("could not add the link listener");
+    // It lives as long as the page does.
+    listener.forget();
+}
+
 // ─── Root component ──────────────────────────────────────────────────────────
 
 /// Root Leptos component — mounted by `leptos_start()` in `lib.rs`.
 #[component]
 pub fn App() -> impl IntoView {
+    leave_links_to_the_browser();
+
     view! {
         <Router>
             <Routes fallback=|| view! { <NotFound/> }>

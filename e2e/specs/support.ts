@@ -6,15 +6,16 @@ import type { Page } from '@playwright/test';
  * Two paths, one page: `route-contracts.md` lists exactly these as the only
  * routes whose actor is `Anonymous`, and both call `login_page_for`. Every
  * other client-rendered route requires a Tenant admin, System admin, or
- * authenticated user, and R5 does not authenticate (handoff §7).
+ * authenticated user, and no spec signs in.
  *
  * Both are declared `server` in the catalogue while actually rendering
  * client-side — two of RFC 132 §8's three known conformance gaps. RFC 131 R3
  * converts them; until then they are what a browser can reach, and this suite
  * asserts them as they are rather than as the catalogue describes them.
  *
- * `/me/security` and the console screens arrive with R3, when there is
- * something for a browser to test.
+ * The pages behind a sign-in can still be tested: `links.spec.ts` answers a
+ * page's address with the shell served here and its `.json` with a stub. That
+ * tests the browser app, not the Worker's routes behind it.
  */
 export const PUBLIC_ROUTES = ['/', '/login'] as const;
 

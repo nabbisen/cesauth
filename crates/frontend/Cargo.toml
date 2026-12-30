@@ -82,6 +82,8 @@ web-sys                     = {
         # traversal chain — Document for get_element_by_id, Element for
         # its return type, HtmlElement for the cast mount_to requires.
         "Document", "Element", "HtmlElement",
+        # RFC 189 §3.1: the click listener that leaves links to the browser.
+        "Event", "EventTarget",
         # RFC 141 cycle 2: select-on-click for the once-only secret's
         # readonly input (an `on:click` handler, not an inline `onclick=`
         # attribute — CSP's script-src has no 'unsafe-inline' here, and
