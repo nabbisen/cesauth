@@ -1268,8 +1268,11 @@ e5_resolve() {
   return 2
 }
 
+# `core`'s routes too: the pages build addresses with those functions
+# (RFC 189), so an address no page spells out is still fetched.
 e5_candidates=$(
-  grep -rhoE '"[^"]*\.json"' "$REPO_ROOT/crates/frontend/src" --include='*.rs' |
+  grep -rhoE '"[^"]*\.json"' "$REPO_ROOT/crates/frontend/src" \
+    "$REPO_ROOT/crates/core/src/routes.rs" --include='*.rs' |
   grep -v '/tests\?\.rs:\|/tests/' |
   sed -E 's/^"(.*)"$/\1/' |
   sort -u
@@ -1333,7 +1336,7 @@ if [ -n "$e5_unresolved_report" ]; then
   exit_code=1
 fi
 
-echo "ℹ️   E5 coverage: scanned ${e5_total} .json URL(s) fetched by the frontend --" \
+echo "ℹ️   E5 coverage: scanned ${e5_total} .json URL(s) in the frontend and core's routes --" \
      "${e5_exact} resolved exactly, ${e5_capture} resolved via capture (defect)," \
      "${e5_unresolved} unresolved"
 

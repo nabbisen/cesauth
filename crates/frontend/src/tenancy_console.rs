@@ -9,9 +9,10 @@
 //!
 //! ## What's here
 //!
-//! - **Read pages** (added in 0.8.0): overview, tenants list, tenant
-//!   detail, organization detail, subscription history, user role
-//!   assignments. Every read route is open to `ViewTenancy`, which
+//! - **Read pages** (added in 0.8.0): organization detail,
+//!   subscription history, user role assignments. The overview, the
+//!   tenant list and the tenant page are in the browser app
+//!   (`pages::operator::tenancy`). Every read route is open to `ViewTenancy`, which
 //!   every authenticated role has.
 //! - **Mutation forms** (added in 0.9.0): tenant / organization /
 //!   group create + status, group delete, subscription set-plan +
@@ -51,16 +52,12 @@ pub mod overview;
 pub mod organizations;
 pub mod role_assignments;
 pub mod subscription;
-pub mod tenant_detail;
-pub mod tenants;
 
 pub use frame::TenancyConsoleTab;
 pub use organizations::organization_detail_page;
 pub use overview::overview_page as tenancy_console_overview_page;
 pub use role_assignments::user_role_assignments_page;
 pub use subscription::subscription_history_page;
-pub use tenant_detail::tenant_detail_page;
-pub use tenants::tenants_page;
 
 #[cfg(test)]
 mod tests;

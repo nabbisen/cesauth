@@ -1578,8 +1578,6 @@ declare -a I18N_CEILINGS=(
     "tenancy_console/overview.rs	24"
     "tenancy_console/role_assignments.rs	15"
     "tenancy_console/subscription.rs	7"
-    "tenancy_console/tenant_detail.rs	47"
-    "tenancy_console/tenants.rs	12"
     "tenant_admin/forms/group_create.rs	9"
     "tenant_admin/forms/group_delete.rs	18"
     "tenant_admin/forms/membership_add.rs	12"
@@ -1976,6 +1974,10 @@ fi
 # a direct file-list count (below) gives 15, not 11. Verified by listing
 # every file containing a non-test call to the formatter and counting --
 # reported rather than silently matched to the ruling's figure.
+#
+# RFC 189 slice C moved the pin from 26/17 to 25/16: the unreachable tenant
+# list and tenant page templates were removed with their calls, and the
+# browser app's tenant page added its own six.
 # ---------------------------------------------------------------------------
 
 declare -a TIMESTAMP_RENDERING_EXEMPT=(
@@ -2002,7 +2004,7 @@ done < <(grep -rlZ "format_unix_as_iso8601(" "${REPO_ROOT}/crates/frontend/src")
 ts_files_count=$(printf '%b' "$ts_files_list" | grep -c . || true)
 
 echo "ℹ️   timestamp rendering: ${ts_total_calls} canonical-formatter call(s)" \
-     "across ${ts_files_count} file(s) (want 26 / 17; census population 23," \
+     "across ${ts_files_count} file(s) (want 25 / 16; census population 23," \
      "RFC 111 slice A), ${#TIMESTAMP_RENDERING_EXEMPT[@]} named exemptions"
 
 ts_failed=0
@@ -2108,10 +2110,10 @@ if [[ -n "$ts_raw_hits" ]]; then
     ts_failed=1
 fi
 
-if [[ "$ts_total_calls" -ne 26 ]] || [[ "$ts_files_count" -ne 17 ]]; then
+if [[ "$ts_total_calls" -ne 25 ]] || [[ "$ts_files_count" -ne 16 ]]; then
     echo ""
     echo "timestamp rendering: ${ts_total_calls} call(s) across" \
-         "${ts_files_count} file(s), expected exactly 26 calls across 17" \
+         "${ts_files_count} file(s), expected exactly 25 calls across 16" \
          "files -- a conversion reverted, a new raw-epoch render site" \
          "landed, or a genuinely new conforming site was added since this" \
          "gate was pinned. Current file list:"
@@ -2119,7 +2121,7 @@ if [[ "$ts_total_calls" -ne 26 ]] || [[ "$ts_files_count" -ne 17 ]]; then
     printf '%b' "$ts_files_list" | sort | while IFS= read -r line; do [[ -n "$line" ]] && echo "    $line"; done
     echo ""
     echo "  If a site reverted: convert it back and re-run. If a new" \
-         "conforming site was added deliberately: update the pinned 26/17" \
+         "conforming site was added deliberately: update the pinned 25/16" \
          "(just above this check in scripts/drift-scan.sh) in the SAME" \
          "commit, and add a TIMESTAMP_RENDERING_EXEMPT entry instead if the" \
          "new site is a String/arithmetic-only field that should never have" \

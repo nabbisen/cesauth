@@ -51,6 +51,12 @@
 //! end-user surfaces (admin console stays English; that's a
 //! separable concern).
 
+mod tenancy;
+pub use tenancy::{
+    organization_role_key, organization_status_key, subscription_lifecycle_key,
+    subscription_status_key, tenant_membership_role_key, tenant_status_key,
+};
+
 /// Closed set of supported locales. `Default` returns `Ja`
 /// because the existing user-facing surfaces are
 /// JA-hardcoded and the default-locale tie-breaker should
@@ -909,6 +915,40 @@ pub enum MessageKey {
     FetchFailed,
     /// A fetch is in flight.
     FetchLoading,
+
+    // ---- The tenancy console's pages and words (RFC 189) ----
+    ListShowMore,
+    TenantNotFound,
+    ConsoleSignedOut,
+    ConsoleReadOnlyNote,
+    TenantSectionSummary,
+    ColChangedUtc,
+    TenantHomeUsersLabel,
+    TenantUsersCanStillSignIn,
+    SubscriptionPlanLabel,
+    SubscriptionPhaseLabel,
+    SubscriptionStartedLabel,
+    SubscriptionPeriodEndLabel,
+    SubscriptionTrialEndLabel,
+    SubscriptionOnlyLimitsNote,
+    SubscriptionStatusChangeLink,
+    TenantNoSubscription,
+    TenantGroupsHeading,
+    TenantNoOrganizations,
+    TenantNoGroups,
+    TenantNoMembers,
+    TenantMembersNote,
+    ColMemberSinceUtc,
+    MemberRemoveLink,
+    NewOrganizationLink,
+    NewGroupLink,
+    SubscriptionPhaseTrial,
+    SubscriptionPhasePaid,
+    SubscriptionPhaseGrace,
+    SubscriptionStatusPastDue,
+    MembershipRoleOwner,
+    MembershipRoleAdmin,
+    MembershipRoleMember,
 }
 
 /// Resolve `(key, locale) -> &'static str`. Zero allocation.
@@ -942,6 +982,7 @@ pub fn lookup(key: MessageKey, locale: Locale) -> &'static str {
         if let Some(s) = lookup_r2b(&key, locale) { return s; }
         if let Some(s) = lookup_fetch(&key, locale) { return s; }
         if let Some(s) = lookup_audit_chain(&key, locale) { return s; }
+        if let Some(s) = tenancy::lookup_tenancy(&key, locale) { return s; }
     // Fallback: panic with the key name so missing translations fail loudly
     // during development. In production this path is unreachable if the
     // exhaustive-match test in i18n/tests.rs passes.
@@ -1787,20 +1828,20 @@ fn lookup_admin(key: &MessageKey, locale: Locale) -> Option<&'static str> {
             Locale::En => "You cannot revoke this assignment. You can revoke only what you could give yourself.",
         },
         TenantSuspendWarning => match locale {
-            Locale::Ja => "テナントを停止しても状態が記録されるだけで、サインインは止まりません。このテナントのユーザーを締め出すには、セッションを失効させ、各アプリケーション側でもブロックしてください。",
-            Locale::En => "Suspending the tenant only records the status. It does not stop sign-ins: to keep the users of this tenant out, revoke their sessions and block them in your applications.",
+            Locale::Ja => "テナントを停止しても、サインインは止まりません。このテナントのユーザーを締め出すには、セッションを失効させ、各アプリケーション側でもブロックしてください。停止中は組織を追加できません。",
+            Locale::En => "Suspending the tenant does not stop sign-ins: to keep the users of this tenant out, revoke their sessions and block them in your applications. While it is suspended, no organizations can be added.",
         },
         TenantDeleteWarning => match locale {
-            Locale::Ja => "テナントは一覧に表示されなくなります。データはすべて残り、サインインも止まりません。ユーザーを締め出すには、セッションを失効させ、各アプリケーション側でもブロックしてください。元に戻すには、このページで状態を active にします。一覧からは開けなくなるため、このページのアドレスを控えてください。",
-            Locale::En => "Deleting the tenant hides it from the list. All data is kept, and it does not stop sign-ins: to keep the users of this tenant out, revoke their sessions and block them in your applications. To restore the tenant, set its status to active on this page. Note the address: the list no longer links to it.",
+            Locale::Ja => "テナントを削除しても、データはすべて残り、サインインも止まりません。ユーザーを締め出すには、セッションを失効させ、各アプリケーション側でもブロックしてください。この管理画面の一覧には「削除済み」として表示され続けますが、/api/v1 の一覧には含まれなくなります。元に戻すには、状態を active にします。",
+            Locale::En => "Deleting the tenant keeps all its data and does not stop sign-ins: to keep the users of this tenant out, revoke their sessions and block them in your applications. This console's list still shows the tenant, marked as deleted; /api/v1 no longer lists it. To restore it, set its status to active.",
         },
         OrganizationSuspendWarning => match locale {
             Locale::Ja => "組織を停止しても状態が記録されるだけです。メンバーは、ロールで許可された操作を引き続き行えます。",
             Locale::En => "Suspending the organization only records the status. Its members keep what their roles allow.",
         },
         OrganizationDeleteWarning => match locale {
-            Locale::Ja => "組織は一覧に表示されなくなります。データは残り、メンバーはロールで許可された操作を引き続き行えます。元に戻すには、このページで状態を active にします。一覧からは開けなくなるため、このページのアドレスを控えてください。",
-            Locale::En => "Deleting the organization hides it from the list. Its data is kept, and its members keep what their roles allow. To restore it, set its status to active on this page. Note the address: the list no longer links to it.",
+            Locale::Ja => "組織を削除してもデータは残り、メンバーはロールで許可された操作を引き続き行えます。この管理画面の一覧には「削除済み」として表示され続けますが、ほかの一覧には含まれなくなります。元に戻すには、状態を active にします。",
+            Locale::En => "Deleting the organization keeps its data, and its members keep what their roles allow. This console's list still shows it, marked as deleted; other lists no longer do. To restore it, set its status to active.",
         },
         // ---- Tenancy console forms (RFC 189 §3.9) ----
         SubscriptionStatusRecordedOnly => match locale {

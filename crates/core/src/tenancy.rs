@@ -32,6 +32,7 @@
 //! row belongs to the `DEFAULT_TENANT_ID` by convention (see the
 //! migration 0003_tenancy.sql).
 
+pub mod console;
 pub mod page;
 pub mod ports;
 pub mod service;

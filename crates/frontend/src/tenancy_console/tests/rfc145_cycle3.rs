@@ -10,6 +10,7 @@
 //! these are template-level tests, not response-level; the wiring guard
 //! is E3 and §3's new gate, not these).
 
+use cesauth_core::tenancy::types::{OrganizationRole, TenantMembershipRole};
 use cesauth_core::admin::types::{AdminPrincipal, Role};
 use cesauth_core::authz::types::{RoleAssignment, Scope};
 use cesauth_core::billing::types::{Plan, Subscription, SubscriptionHistoryEntry, SubscriptionLifecycle, SubscriptionStatus};
@@ -116,7 +117,7 @@ fn membership_add_for_organization_renders_the_real_page() {
 #[test]
 fn membership_remove_for_organization_renders_the_real_page() {
     use super::super::forms::membership_remove::for_organization;
-    let html = for_organization(&p(), "o-1", "engineering", "u-alice", "(unknown)", "tok-1");
+    let html = for_organization(&p(), "o-1", "engineering", "u-alice", OrganizationRole::Member, "tok-1");
     assert!(html.contains("Remove org member: u-alice"),
         "must render the real org-membership-remove confirm page, not the shell");
 }
@@ -211,7 +212,7 @@ fn membership_add_for_tenant_renders_the_real_page() {
 #[test]
 fn membership_remove_for_tenant_renders_the_real_page() {
     use super::super::forms::membership_remove::for_tenant;
-    let html = for_tenant(&p(), "t-acme", "acme", "u-alice", "(unknown)", "tok-1");
+    let html = for_tenant(&p(), "t-acme", "acme", "u-alice", TenantMembershipRole::Member, "tok-1");
     assert!(html.contains("Remove tenant member: u-alice"),
         "must render the real tenant-membership-remove confirm page, not the shell");
 }

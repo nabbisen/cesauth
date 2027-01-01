@@ -14,6 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test, expect, type Locator, type Page } from '@playwright/test';
+import { openStubbed, type Answers } from './support';
 
 type Stub = {
   /** What this variant of the page shows, when a route has more than one. */
@@ -21,7 +22,7 @@ type Stub = {
   /** The address to open. */
   at: string;
   /** Answers by pathname. A number is a failure with that status. */
-  json?: Record<string, object | number>;
+  json?: Answers;
   /** Appears only when the page has taken the stub, not with an error text. */
   ready: (page: Page) => Locator;
   /** A page that has links must show some. */
@@ -46,6 +47,32 @@ const security = {
   primary_method: 'magic_link', totp_enabled: true, recovery_codes_remaining: 0,
   active_sessions_count: 2, pending_deletion_scheduled_at: null, csrf_token: 'c',
 };
+
+const tenantPage: Answers = {
+  '/admin/tenancy/tenants/t-1/detail.json': {
+    tenant, home_users: 1, can_manage: true,
+    subscription: {
+      id: 's-1', tenant_id: 't-1', plan_id: 'p-1', lifecycle: 'paid', status: 'active',
+      started_at: T, current_period_end: T, trial_ends_at: null, status_changed_at: T,
+      updated_at: T, plan: { slug: 'free', display_name: 'Free' },
+    },
+  },
+  '/admin/tenancy/tenants/t-1/organizations.json': { items: [organization], next: null },
+  '/admin/tenancy/tenants/t-1/groups.json': {
+    items: [{
+      id: 'g-1', tenant_id: 't-1', parent: { kind: 'tenant' }, slug: 'all-staff',
+      display_name: 'All staff', status: 'active', created_at: T, updated_at: T,
+    }],
+    next: null,
+  },
+  '/admin/tenancy/tenants/t-1/members.json': {
+    items: [{ tenant_id: 't-1', user_id: 'u-1', role: 'owner', joined_at: T }],
+    next: null,
+  },
+};
+// Each list arrives by itself: wait for all three before looking for links.
+const allOfTheTenantPage = (page: Page) => page.locator(
+  'main:has(code:text("sales")):has(code:text("all-staff")):has(a[href$="/memberships/u-1/delete"])');
 
 const h1 = (page: Page) => page.locator('h1');
 
@@ -279,17 +306,44 @@ const STUBS: Record<string, Stub[]> = {
   }],
   '/admin/tenancy/tenants': [{
     at: '/admin/tenancy/tenants',
-    json: { '/admin/tenancy/tenants.json': { tenants: [tenant] } },
+    json: { '/admin/tenancy/tenants.json': { items: [tenant], next: null, can_manage: true } },
     ready: (p) => p.getByRole('cell', { name: 'Acme', exact: true }),
     links: true,
   }],
-  '/admin/tenancy/tenants/:tid': [{
-    at: '/admin/tenancy/tenants/t-1',
-    json: { '/admin/tenancy/tenants/t-1/detail.json': { csrf_token: 'c' } },
-    // The section of links, which the error state does not have.
-    ready: (p) => p.locator('h2'),
-    links: true,
-  }],
+  '/admin/tenancy/tenants/:tid': [
+    {
+      at: '/admin/tenancy/tenants/t-1',
+      json: tenantPage,
+      ready: allOfTheTenantPage,
+      links: true,
+    },
+    {
+      variant: 'read only, no subscription',
+      at: '/admin/tenancy/tenants/t-1',
+      json: {
+        ...tenantPage,
+        '/admin/tenancy/tenants/t-1/detail.json': {
+          tenant, home_users: 1, subscription: null, can_manage: false,
+        },
+      },
+      ready: (p) => p.locator('main:has(code:text("sales")):has(code:text("all-staff")):has(code:text("u-1"))'),
+      links: true,
+    },
+    {
+      variant: 'signed out',
+      at: '/admin/tenancy/tenants/t-1',
+      json: { '/admin/tenancy/tenants/t-1/detail.json': 401 },
+      ready: (p) => p.getByRole('alert'),
+      links: true,
+    },
+    {
+      variant: 'no such tenant',
+      at: '/admin/tenancy/tenants/t-1',
+      json: { '/admin/tenancy/tenants/t-1/detail.json': 404 },
+      ready: (p) => p.getByRole('alert'),
+      links: true,
+    },
+  ],
 };
 
 /** The paths of the `<Route>`s in `app.rs`. */
@@ -307,21 +361,7 @@ function routesOfTheApp(): string[] {
 
 /** Open the stubbed page, and wait until it has taken the stub. */
 async function open(page: Page, stub: Stub): Promise<void> {
-  const shell = await page.request.get('/login');
-  expect(shell.ok(), 'the shell to serve the page with').toBeTruthy();
-
-  await page.route((url) => url.pathname === stub.at, (route) =>
-    route.request().resourceType() === 'document'
-      ? route.fulfill({ response: shell })
-      : route.fallback());
-  for (const [path, answer] of Object.entries(stub.json ?? {})) {
-    await page.route((url) => url.pathname === path, (route) =>
-      typeof answer === 'number'
-        ? route.fulfill({ status: answer, body: '' })
-        : route.fulfill({ json: answer }));
-  }
-
-  await page.goto(stub.at);
+  await openStubbed(page, stub.at, stub.json);
   await expect(stub.ready(page).first()).toBeVisible({ timeout: 30_000 });
 }
 

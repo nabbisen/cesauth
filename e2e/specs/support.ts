@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /**
  * cesauth's public, unauthenticated HTML surface — the whole of it.
@@ -13,7 +13,7 @@ import type { Page } from '@playwright/test';
  * converts them; until then they are what a browser can reach, and this suite
  * asserts them as they are rather than as the catalogue describes them.
  *
- * The pages behind a sign-in can still be tested: `links.spec.ts` answers a
+ * The pages behind a sign-in can still be tested: `openStubbed` answers a
  * page's address with the shell served here and its `.json` with a stub. That
  * tests the browser app, not the Worker's routes behind it.
  */
@@ -68,4 +68,30 @@ export function collectFailures(page: Page): {
   page.on('pageerror', (err) => pageErrors.push(String(err)));
 
   return { consoleErrors, pageErrors };
+}
+
+/** What a `.json` address answers: a body, or a status to fail with. */
+export type Answer = object | number;
+/** By pathname. A function gets the `after` of a list's next page. */
+export type Answers = Record<string, Answer | ((after: string | null) => Answer)>;
+
+/** Open the page at `at`, behind a sign-in, with stubbed data. */
+export async function openStubbed(page: Page, at: string, json: Answers = {}): Promise<void> {
+  const shell = await page.request.get('/login');
+  expect(shell.ok(), 'the shell to serve the page with').toBeTruthy();
+
+  await page.route((url) => url.pathname === at, (route) =>
+    route.request().resourceType() === 'document'
+      ? route.fulfill({ response: shell })
+      : route.fallback());
+  for (const [path, stub] of Object.entries(json)) {
+    await page.route((url) => url.pathname === path, (route) => {
+      const after = new URL(route.request().url()).searchParams.get('after');
+      const answer = typeof stub === 'function' ? stub(after) : stub;
+      return typeof answer === 'number'
+        ? route.fulfill({ status: answer, body: '' })
+        : route.fulfill({ json: answer });
+    });
+  }
+  await page.goto(at);
 }

@@ -1,7 +1,17 @@
-//! `GET /admin/tenancy/tenants` — list all non-deleted tenants.
+//! The tenant list: `/admin/tenancy/tenants` and its `.json`.
+//!
+//! The list shows every tenant, deleted ones too: this console is where one
+//! is restored (RFC 189 §3.4).
 
+use cesauth_cf::tenancy::CloudflareTenantRepository;
+use cesauth_core::admin::policy::role_allows;
+use cesauth_core::admin::types::AdminAction;
+use cesauth_core::tenancy::page::{Page, PAGE_READ};
+use cesauth_core::tenancy::ports::TenantRepository;
+use serde::Serialize;
 use worker::{Request, Response, Result, RouteContext};
 
+use crate::routes::admin::lookup;
 use crate::routes::admin::tenancy_console::forms::common::require_view;
 
 
@@ -12,36 +22,34 @@ pub async fn page<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     ).await
 }
 
+/// `GET /admin/tenancy/tenants.json?after=<slug>`
 pub async fn page_json<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
-    let _admin = match require_view(&req, &ctx.env).await? {
+    let admin = match require_view(&req, &ctx.env).await? {
         Ok(a)  => a,
         Err(r) => return Ok(r),
     };
-    use cesauth_cf::tenancy::CloudflareTenantRepository;
-    use cesauth_core::tenancy::TenantRepository;
+    let after = after_of(&req)?;
     let repo = CloudflareTenantRepository::new(&ctx.env);
-    // RFC 188 Phase 1's D5, applied here: a value that could be real
-    // (an empty list) must never stand in for a value we do not have
-    // (a failed read). `unwrap_or_default()` used to do exactly that —
-    // a D1 outage rendered as "no tenants are registered yet", a
-    // confident sentence about the deployment rather than a fact about
-    // this request. Fail loud instead; the CSR component's existing
-    // fetch-failure path (a non-`TenantsData`-shaped body collapses to
-    // `None` via `.ok()`) renders the third state.
-    let tenants = match repo.list_non_deleted().await {
-        Ok(t)  => t,
-        Err(e) => {
-            // Round 2 §6: the write routes already log their cause
-            // (`worker::console_error!`, twelve call sites); this is
-            // the first *read* route whose 500 an operator sees as its
-            // own distinct state (before this slice, a storage error
-            // rendered a cheerful empty list) -- without this line a
-            // reload that fails again has nothing anywhere about why.
-            worker::console_error!("tenant list read failed: {e:?}");
-            return Response::error("storage error", 500);
-        }
+    let rows = match lookup::read(repo.page(after.as_deref(), PAGE_READ).await) {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
     };
-    let mut resp = Response::from_json(&serde_json::json!({ "tenants": tenants }))?;
+    let mut page = Page::cut(rows, |t| &t.slug);
+    page.can_manage = Some(role_allows(admin.role, AdminAction::ManageTenancy));
+    json(&page)
+}
+
+/// The key a list continues after, from `?after=`.
+pub(super) fn after_of(req: &Request) -> Result<Option<String>> {
+    Ok(req.url()?
+        .query_pairs()
+        .find(|(name, _)| name == "after")
+        .map(|(_, key)| key.into_owned()))
+}
+
+/// Data of the console: never kept by a cache.
+pub(super) fn json<T: Serialize>(value: &T) -> Result<Response> {
+    let mut resp = Response::from_json(value)?;
     resp.headers_mut().set("cache-control", "no-store").ok();
     Ok(resp)
 }

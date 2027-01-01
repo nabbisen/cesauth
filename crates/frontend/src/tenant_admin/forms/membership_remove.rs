@@ -6,8 +6,9 @@
 
 use crate::escape;
 use cesauth_core::admin::types::AdminPrincipal;
+use cesauth_core::i18n::{lookup, organization_role_key, tenant_membership_role_key, Locale, MessageKey};
 use cesauth_core::routes::tenant_admin as routes;
-use cesauth_core::tenancy::types::Tenant;
+use cesauth_core::tenancy::types::{OrganizationRole, Tenant, TenantMembershipRole};
 
 use super::super::frame::{tenant_admin_frame, TenantAdminTab};
 
@@ -15,7 +16,7 @@ pub fn for_tenant(
     principal: &AdminPrincipal,
     tenant:    &Tenant,
     user_id:   &str,
-    role:      &str,
+    role:      TenantMembershipRole,
     csrf:      &str,
 ) -> String {
     let title = format!("Remove tenant member: {user_id}");
@@ -25,7 +26,7 @@ pub fn for_tenant(
         &escape(&routes::membership_delete(&tenant.slug, user_id)),
         &format!("Remove user <code>{}</code> from tenant <code>{}</code>?",
             escape(user_id), escape(&tenant.slug)),
-        Some(("Role being removed", role)),
+        Some(("Role being removed", word(tenant_membership_role_key(role)))),
         "tenant",
         csrf,
     );
@@ -42,7 +43,7 @@ pub fn for_organization(
     org_id:    &str,
     org_slug:  &str,
     user_id:   &str,
-    role:      &str,
+    role:      OrganizationRole,
     csrf:      &str,
 ) -> String {
     let title = format!("Remove org member: {user_id}");
@@ -51,7 +52,7 @@ pub fn for_organization(
         &escape(&routes::org_membership_delete(&tenant.slug, org_id, user_id)),
         &format!("Remove user <code>{}</code> from organization <code>{}</code>?",
             escape(user_id), escape(org_slug)),
-        Some(("Role being removed", role)),
+        Some(("Role being removed", word(organization_role_key(role)))),
         "organization",
         csrf,
     );
@@ -93,6 +94,11 @@ pub fn for_group(
     )
 }
 
+/// A word of the catalogue in this page, which is English.
+fn word(key: MessageKey) -> &'static str {
+    lookup(key, Locale::En)
+}
+
 fn render_body(
     back_href:    &str,
     form_action:  &str,
@@ -104,7 +110,7 @@ fn render_body(
     let role_html = match role_row {
         None    => String::new(),
         Some((label, role)) => format!(
-            r#"<tr><th scope="row">{l}</th><td><code>{r}</code></td></tr>"#,
+            r#"<tr><th scope="row">{l}</th><td>{r}</td></tr>"#,
             l = escape(label), r = escape(role),
         ),
     };

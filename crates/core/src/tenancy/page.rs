@@ -36,6 +36,10 @@ pub struct Page<T> {
     pub items: Vec<T>,
     /// The key to ask for the next page with; `null` on the last page.
     pub next: Option<String>,
+    /// Whether the reader may change things. Only the tenant list says it
+    /// here: the tenant page's lists learn it from the tenant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub can_manage: Option<bool>,
 }
 
 impl<T> Page<T> {
@@ -45,6 +49,6 @@ impl<T> Page<T> {
         let more = rows.len() > PAGE_SIZE;
         rows.truncate(PAGE_SIZE);
         let next = if more { rows.last().map(|r| key(r).to_owned()) } else { None };
-        Page { items: rows, next }
+        Page { items: rows, next, can_manage: None }
     }
 }

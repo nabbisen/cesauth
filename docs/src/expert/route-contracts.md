@@ -145,9 +145,12 @@ empty page.
 | GET | `/admin/tenancy` | System admin | none | tenancy overview | client | n/a | N/A (GET) |
 | GET | `/admin/tenancy.json` | System admin | none | JSON (`tenant_count`) | n/a | n/a | N/A (GET) |
 | GET | `/admin/tenancy/tenants` | System admin | none | tenant list | client | n/a | N/A (GET) |
-| GET | `/admin/tenancy/tenants.json` | System admin | none | JSON (`tenants`) | n/a | n/a | N/A (GET) |
+| GET | `/admin/tenancy/tenants.json` | System admin | none | JSON (`items`, `next`, `can_manage`); `?after=` | n/a | n/a | N/A (GET) |
 | GET | `/admin/tenancy/tenants/:tid` | System admin | none | tenant detail | client | n/a | N/A (GET) |
-| GET | `/admin/tenancy/tenants/:tid/detail.json` | System admin | none | JSON (`csrf_token`) | n/a | n/a | N/A (GET) |
+| GET | `/admin/tenancy/tenants/:tid/detail.json` | System admin | none | JSON (`tenant`, `home_users`, `subscription`, `can_manage`) | n/a | n/a | N/A (GET) |
+| GET | `/admin/tenancy/tenants/:tid/organizations.json` | System admin | none | JSON (`items`, `next`); `?after=` | n/a | n/a | N/A (GET) |
+| GET | `/admin/tenancy/tenants/:tid/groups.json` | System admin | none | JSON (`items`, `next`); `?after=` | n/a | n/a | N/A (GET) |
+| GET | `/admin/tenancy/tenants/:tid/members.json` | System admin | none | JSON (`items`, `next`); `?after=` | n/a | n/a | N/A (GET) |
 | GET | `/admin/tenancy/tenants/:tid/subscription/history` | System admin | none | subscription history | server | `tenancy_console::tests::rfc145_cycle3::subscription_history_page_renders_the_real_page` | N/A (GET) |
 | GET | `/admin/tenancy/organizations/:oid` | System admin | none | org detail | server | `tenancy_console::tests::rfc145_cycle3::organization_detail_page_renders_the_real_page` | N/A (GET) |
 | GET | `/admin/tenancy/users/:uid/role_assignments` | System admin | none | role assignments | server | `tenancy_console::tests::rfc145_cycle3::user_role_assignments_page_renders_the_real_page` | N/A (GET) |

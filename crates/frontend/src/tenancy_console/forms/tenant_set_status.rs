@@ -19,12 +19,11 @@
 
 use crate::escape;
 use cesauth_core::admin::types::AdminPrincipal;
-use cesauth_core::i18n::{lookup, Locale, MessageKey};
+use cesauth_core::i18n::{lookup, tenant_status_key, Locale, MessageKey};
 use cesauth_core::routes::tenancy_console as routes;
 use cesauth_core::tenancy::types::{Tenant, TenantStatus};
 
 use super::super::frame::{tenancy_console_frame, TenancyConsoleTab};
-use super::super::tenants::render_status_badge;
 
 /// Stage 1: empty form. `reason_default` lets us pre-fill on
 /// re-render after a validation error.
@@ -113,7 +112,7 @@ fn render_form(t: &Tenant, selected: Option<TenantStatus>, reason: &str, csrf: &
       <legend>Target status</legend>
       <p>{ra} <label for="s_active">    <code>active</code> — visible and usable</label></p>
       <p>{rs} <label for="s_suspended"> <code>suspended</code> — data is kept; does not stop sign-ins</label></p>
-      <p>{rd} <label for="s_deleted">   <code>deleted</code> — hidden from the list; data is kept; does not stop sign-ins</label></p>
+      <p>{rd} <label for="s_deleted">   <code>deleted</code> — data is kept; does not stop sign-ins</label></p>
     </fieldset>
     <p>
       <label for="reason">Reason (recorded in audit log)</label><br>
@@ -131,6 +130,17 @@ fn render_form(t: &Tenant, selected: Option<TenantStatus>, reason: &str, csrf: &
         rs = radio("status", "suspended", s == TenantStatus::Suspended, "s_suspended"),
         rd = radio("status", "deleted",   s == TenantStatus::Deleted,   "s_deleted"),
     )
+}
+
+/// The label of a tenant's status.
+fn render_status_badge(s: TenantStatus) -> String {
+    let class = match s {
+        TenantStatus::Active    => "badge ok",
+        TenantStatus::Suspended => "badge warn",
+        TenantStatus::Pending   => "badge",
+        TenantStatus::Deleted   => "badge critical",
+    };
+    format!(r#"<span class="{class}">{}</span>"#, text(tenant_status_key(s)))
 }
 
 fn radio(name: &str, value: &str, checked: bool, id: &str) -> String {
@@ -211,64 +221,4 @@ fn render_apply_form(tenant_id: &str, target: TenantStatus, reason: &str, csrf: 
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use cesauth_core::admin::types::Role;
-    use cesauth_core::tenancy::types::{Tenant, TenantStatus};
-
-    fn p() -> AdminPrincipal {
-        AdminPrincipal { id: "x".into(), name: None,role: Role::Operations, user_id: None }
-    }
-    fn t() -> Tenant {
-        Tenant {
-            id: "t-acme".into(), slug: "acme".into(),
-            display_name: "Acme Corp".into(),
-            status: TenantStatus::Active, created_at: 0, updated_at: 0,
-        }
-    }
-
-    #[test]
-    fn form_renders_three_target_options() {
-        let html = form_page(&p(), &t(), None, "", None, "tok-1");
-        assert!(html.contains(r#"value="active""#));
-        assert!(html.contains(r#"value="suspended""#));
-        assert!(html.contains(r#"value="deleted""#));
-        assert!(!html.contains("sign-ins refused"), "no status stops sign-ins today");
-    }
-
-    #[test]
-    fn confirm_page_warns_on_suspend() {
-        let html = confirm_page(&p(), &t(), TenantStatus::Suspended, "policy violation", "tok-1");
-        assert!(html.contains("does not stop sign-ins"));
-        assert!(!html.contains("refuses sign-ins"));
-        assert!(html.contains("policy violation"));
-        assert!(html.contains(r#"value="confirm" value="yes""#) ||
-                html.contains(r#"name="confirm" value="yes""#),
-            "apply form must carry confirm=yes hidden field");
-    }
-
-    #[test]
-    fn confirm_page_warns_on_delete() {
-        let html = confirm_page(&p(), &t(), TenantStatus::Deleted, "wind-down", "tok-1");
-        assert!(html.contains("hides it from the list"));
-        assert!(html.contains("does not stop sign-ins"));
-        assert!(html.contains("To restore the tenant"));
-    }
-
-    #[test]
-    fn confirm_page_no_op_on_same_status() {
-        // Operator picks "active" while current is already "active":
-        // the page must render a "no change" notice rather than
-        // imply something destructive will happen.
-        let html = confirm_page(&p(), &t(), TenantStatus::Active, "x", "tok-1");
-        assert!(html.contains("No change"));
-    }
-
-    #[test]
-    fn reason_is_html_escaped_on_confirm_page() {
-        let html = confirm_page(&p(), &t(), TenantStatus::Suspended, "<b>bad</b>", "tok-1");
-        assert!(!html.contains("<b>bad</b>"),
-            "raw HTML in reason must be escaped");
-        assert!(html.contains("&lt;b&gt;bad&lt;/b&gt;"));
-    }
-}
+mod tests;

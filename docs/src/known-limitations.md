@@ -11,7 +11,7 @@ running Worker. "Read" means found in the source code but not exercised.
 
 | What happens | Basis | What you can do |
 |---|---|---|
-| `/admin/tenancy` shows neither the members of a group nor deleted tenants and organizations. | Read | To restore one, open `/admin/tenancy/tenants/<id>/status` or `/admin/tenancy/organizations/<id>/status`. |
+| `/admin/tenancy` does not show the members of a group. | Read | List them with `GET /api/v1/groups/:gid/memberships`. |
 
 ## Signing in
 

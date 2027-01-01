@@ -197,7 +197,18 @@ fn for_each_key(mut f: impl FnMut(MessageKey)) {
         ClientsSecretDismissButton | ClientsCreateFormHeading | ClientsCreateIdLabel |
         ClientsCreateConfidentialWarning | ClientsCreateTokenAuthLabel |
         ClientsCreateRedirectUrisLabel | ClientsCreateScopesLabel | ClientsCreateSubmitBusy |
-        ClientsCreateSubmitButton | ClientsResponseParseFailed
+        ClientsCreateSubmitButton | ClientsResponseParseFailed |
+        ListShowMore | TenantNotFound | ConsoleSignedOut |
+        ConsoleReadOnlyNote | TenantSectionSummary |
+        ColChangedUtc | TenantHomeUsersLabel | TenantUsersCanStillSignIn |
+        SubscriptionPlanLabel | SubscriptionPhaseLabel | SubscriptionStartedLabel |
+        SubscriptionPeriodEndLabel | SubscriptionTrialEndLabel | SubscriptionOnlyLimitsNote |
+        SubscriptionStatusChangeLink | TenantNoSubscription | TenantGroupsHeading |
+        TenantNoOrganizations | TenantNoGroups | TenantNoMembers |
+        TenantMembersNote | ColMemberSinceUtc | MemberRemoveLink |
+        NewOrganizationLink | NewGroupLink | SubscriptionPhaseTrial |
+        SubscriptionPhasePaid | SubscriptionPhaseGrace | SubscriptionStatusPastDue |
+        MembershipRoleOwner | MembershipRoleAdmin | MembershipRoleMember
             => {}  // exhaustiveness pin — body is irrelevant
     }
     // Now actually iterate. The list below mirrors the match
@@ -363,6 +374,17 @@ fn for_each_key(mut f: impl FnMut(MessageKey)) {
         ClientsCreateConfidentialWarning, ClientsCreateTokenAuthLabel,
         ClientsCreateRedirectUrisLabel, ClientsCreateScopesLabel, ClientsCreateSubmitBusy,
         ClientsCreateSubmitButton, ClientsResponseParseFailed,
+        ListShowMore, TenantNotFound, ConsoleSignedOut,
+        ConsoleReadOnlyNote, TenantSectionSummary,
+        ColChangedUtc, TenantHomeUsersLabel, TenantUsersCanStillSignIn,
+        SubscriptionPlanLabel, SubscriptionPhaseLabel, SubscriptionStartedLabel,
+        SubscriptionPeriodEndLabel, SubscriptionTrialEndLabel, SubscriptionOnlyLimitsNote,
+        SubscriptionStatusChangeLink, TenantNoSubscription, TenantGroupsHeading,
+        TenantNoOrganizations, TenantNoGroups, TenantNoMembers,
+        TenantMembersNote, ColMemberSinceUtc, MemberRemoveLink,
+        NewOrganizationLink, NewGroupLink, SubscriptionPhaseTrial,
+        SubscriptionPhasePaid, SubscriptionPhaseGrace, SubscriptionStatusPastDue,
+        MembershipRoleOwner, MembershipRoleAdmin, MembershipRoleMember,
     ];
     for k in all { f(k); }
 }

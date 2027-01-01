@@ -10,8 +10,7 @@
 //! about on every build**: their caller went away at `580eeba`
 //! ("RFC-115 Phase C complete: old string templates removed", first
 //! tagged **`0.80.0`**, 2026-07-07), and nothing has called them for 28
-//! minor versions since. They are kept, not deleted, for the same reason
-//! `tenancy_console/tenant_detail.rs`'s dead template is kept: this is
+//! minor versions since. They are kept, not deleted, because this is
 //! the data half of a screen whose migration stopped halfway, and
 //! deleting it would destroy the only statement of what the screen was
 //! for. `dead_code` is not denied in this crate — RFC 157 gated

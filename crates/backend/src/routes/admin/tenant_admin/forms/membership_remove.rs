@@ -11,7 +11,8 @@ use cesauth_core::authz::types::{PermissionCatalog, ScopeRef};
 use cesauth_core::tenancy::ports::{
     GroupRepository, MembershipRepository, OrganizationRepository,
 };
-use cesauth_core::tenancy::types::GroupParent;
+use cesauth_core::tenancy::types::{Group, GroupParent, Organization};
+use cesauth_core::tenant_admin::TenantAdminContext;
 use cesauth_frontend::tenant_admin::forms::membership_remove as ui;
 use worker::{Request, Response, Result, RouteContext};
 
@@ -30,9 +31,8 @@ use crate::routes::admin::tenant_admin::gate;
 
 /// **RFC 145 cycle 2.** Used to return the Leptos shell with no
 /// matching `app.rs` route — HTTP 200 rendering `<NotFound/>`. Gated
-/// identically to `submit_tenant` below; the role label is
-/// `"(unknown)"`, matching `submit_tenant`'s own non-confirmed
-/// re-render — neither handler looks up the membership's actual role.
+/// identically to `submit_tenant` below. A membership that does not exist
+/// is 404.
 pub async fn confirm_tenant<D>(req: Request, ctx: RouteContext<D>) -> Result<Response> {
     let principal = match auth::resolve_any_admin(&req, &ctx.env).await? {
         Ok(p) => p, Err(r) => return Ok(r),
@@ -49,9 +49,22 @@ pub async fn confirm_tenant<D>(req: Request, ctx: RouteContext<D>) -> Result<Res
         Some(s) => s.clone(),
         None    => return Response::error("missing user id", 400),
     };
+    confirm_tenant_page(&ctx, &ctx_ta, &uid).await
+}
+
+/// The confirmation page, with the role read from the membership.
+async fn confirm_tenant_page<D>(
+    ctx: &RouteContext<D>, ctx_ta: &TenantAdminContext, uid: &str,
+) -> Result<Response> {
+    let memberships = CloudflareMembershipRepository::new(&ctx.env);
+    let found = memberships.get_tenant_membership(&ctx_ta.tenant.id, uid).await;
+    let membership = match lookup::one(found, "membership not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| ui::for_tenant(
-        &ctx_ta.principal, &ctx_ta.tenant, &uid, "(unknown)", &csrf_token,
+        &ctx_ta.principal, &ctx_ta.tenant, uid, membership.role, &csrf_token,
     ))?;
     attach_csrf_cookie(&mut resp, &csrf_cookie);
     Ok(resp)
@@ -79,12 +92,7 @@ pub async fn submit_tenant<D>(mut req: Request, ctx: RouteContext<D>) -> Result<
         return Response::error("Bad Request", 400);
     }
     if !confirmed(&form) {
-        let (csrf_token, csrf_cookie) = mint_csrf()?;
-        let mut resp = render::html_response(|| ui::for_tenant(
-            &ctx_ta.principal, &ctx_ta.tenant, &uid, "(unknown)", &csrf_token,
-        ))?;
-        attach_csrf_cookie(&mut resp, &csrf_cookie);
-        return Ok(resp);
+        return confirm_tenant_page(&ctx, &ctx_ta, &uid).await;
     }
 
     let memberships = CloudflareMembershipRepository::new(&ctx.env);
@@ -150,9 +158,21 @@ pub async fn confirm_org<D>(req: Request, ctx: RouteContext<D>) -> Result<Respon
     let (ctx_ta, org, uid) = match gate_for_org(&req, &ctx).await? {
         Ok(t) => t, Err(r) => return Ok(r),
     };
+    confirm_org_page(&ctx, &ctx_ta, &org, &uid).await
+}
+
+async fn confirm_org_page<D>(
+    ctx: &RouteContext<D>, ctx_ta: &TenantAdminContext, org: &Organization, uid: &str,
+) -> Result<Response> {
+    let memberships = CloudflareMembershipRepository::new(&ctx.env);
+    let found = memberships.get_organization_membership(&org.id, uid).await;
+    let membership = match lookup::one(found, "membership not found") {
+        Ok(v)  => v,
+        Err(r) => return r.respond(),
+    };
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| ui::for_organization(
-        &ctx_ta.principal, &ctx_ta.tenant, &org.id, &org.slug, &uid, "(unknown)", &csrf_token,
+        &ctx_ta.principal, &ctx_ta.tenant, &org.id, &org.slug, uid, membership.role, &csrf_token,
     ))?;
     attach_csrf_cookie(&mut resp, &csrf_cookie);
     Ok(resp)
@@ -168,12 +188,7 @@ pub async fn submit_org<D>(mut req: Request, ctx: RouteContext<D>) -> Result<Res
         return Response::error("Bad Request", 400);
     }
     if !confirmed(&form) {
-        let (csrf_token, csrf_cookie) = mint_csrf()?;
-        let mut resp = render::html_response(|| ui::for_organization(
-            &ctx_ta.principal, &ctx_ta.tenant, &org.id, &org.slug, &uid, "(unknown)", &csrf_token,
-        ))?;
-        attach_csrf_cookie(&mut resp, &csrf_cookie);
-        return Ok(resp);
+        return confirm_org_page(&ctx, &ctx_ta, &org, &uid).await;
     }
 
     let memberships = CloudflareMembershipRepository::new(&ctx.env);
@@ -243,9 +258,20 @@ pub async fn confirm_group<D>(req: Request, ctx: RouteContext<D>) -> Result<Resp
     let (ctx_ta, group, org_id, uid) = match gate_for_group(&req, &ctx).await? {
         Ok(t) => t, Err(r) => return Ok(r),
     };
+    confirm_group_page(&ctx, &ctx_ta, &group, &org_id, &uid).await
+}
+
+async fn confirm_group_page<D>(
+    ctx: &RouteContext<D>, ctx_ta: &TenantAdminContext, group: &Group, org_id: &str, uid: &str,
+) -> Result<Response> {
+    let memberships = CloudflareMembershipRepository::new(&ctx.env);
+    let found = memberships.get_group_membership(&group.id, uid).await;
+    if let Err(r) = lookup::one(found, "membership not found") {
+        return r.respond();
+    }
     let (csrf_token, csrf_cookie) = mint_csrf()?;
     let mut resp = render::html_response(|| ui::for_group(
-        &ctx_ta.principal, &ctx_ta.tenant, &group.id, &group.slug, &org_id, &uid, &csrf_token,
+        &ctx_ta.principal, &ctx_ta.tenant, &group.id, &group.slug, org_id, uid, &csrf_token,
     ))?;
     attach_csrf_cookie(&mut resp, &csrf_cookie);
     Ok(resp)
@@ -261,13 +287,7 @@ pub async fn submit_group<D>(mut req: Request, ctx: RouteContext<D>) -> Result<R
         return Response::error("Bad Request", 400);
     }
     if !confirmed(&form) {
-        let (csrf_token, csrf_cookie) = mint_csrf()?;
-        let mut resp = render::html_response(|| ui::for_group(
-            &ctx_ta.principal, &ctx_ta.tenant,
-            &group.id, &group.slug, &org_id, &uid, &csrf_token,
-        ))?;
-        attach_csrf_cookie(&mut resp, &csrf_cookie);
-        return Ok(resp);
+        return confirm_group_page(&ctx, &ctx_ta, &group, &org_id, &uid).await;
     }
 
     let memberships = CloudflareMembershipRepository::new(&ctx.env);

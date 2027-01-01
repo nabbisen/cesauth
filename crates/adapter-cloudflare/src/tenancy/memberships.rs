@@ -143,6 +143,17 @@ impl MembershipRepository for CloudflareMembershipRepository<'_> {
         Ok(())
     }
 
+    async fn get_tenant_membership(&self, t: &str, u: &str) -> PortResult<Option<TenantMembership>> {
+        let db = db(self.env)?;
+        let rows = db.prepare(
+            "SELECT tenant_id, user_id, role, joined_at FROM user_tenant_memberships WHERE tenant_id = ?1 AND user_id = ?2"
+        )
+            .bind(&[t.into(), u.into()]).map_err(|e| run_err("tenant_membership.get bind", e))?
+            .all().await.map_err(|e| run_err("tenant_membership.get run", e))?;
+        let rows: Vec<TenantMembershipRow> = rows.results().map_err(|_| PortError::Serialization)?;
+        rows.into_iter().next().map(TenantMembershipRow::into_domain).transpose()
+    }
+
     async fn list_tenant_members(&self, t: &str) -> PortResult<Vec<TenantMembership>> {
         let db = db(self.env)?;
         let rows = db.prepare(
@@ -210,6 +221,17 @@ impl MembershipRepository for CloudflareMembershipRepository<'_> {
         Ok(())
     }
 
+    async fn get_organization_membership(&self, o: &str, u: &str) -> PortResult<Option<OrganizationMembership>> {
+        let db = db(self.env)?;
+        let rows = db.prepare(
+            "SELECT organization_id, user_id, role, joined_at FROM user_organization_memberships WHERE organization_id = ?1 AND user_id = ?2"
+        )
+            .bind(&[o.into(), u.into()]).map_err(|e| run_err("org_membership.get bind", e))?
+            .all().await.map_err(|e| run_err("org_membership.get run", e))?;
+        let rows: Vec<OrgMembershipRow> = rows.results().map_err(|_| PortError::Serialization)?;
+        rows.into_iter().next().map(OrgMembershipRow::into_domain).transpose()
+    }
+
     async fn list_organization_members(&self, o: &str) -> PortResult<Vec<OrganizationMembership>> {
         let db = db(self.env)?;
         let rows = db.prepare(
@@ -260,6 +282,17 @@ impl MembershipRepository for CloudflareMembershipRepository<'_> {
             .map_err(|e| run_err("group_membership.remove bind", e))?
             .run().await.map_err(|e| run_err("group_membership.remove run", e))?;
         Ok(())
+    }
+
+    async fn get_group_membership(&self, g: &str, u: &str) -> PortResult<Option<GroupMembership>> {
+        let db = db(self.env)?;
+        let rows = db.prepare(
+            "SELECT group_id, user_id, joined_at FROM user_group_memberships WHERE group_id = ?1 AND user_id = ?2"
+        )
+            .bind(&[g.into(), u.into()]).map_err(|e| run_err("group_membership.get bind", e))?
+            .all().await.map_err(|e| run_err("group_membership.get run", e))?;
+        let rows: Vec<GroupMembershipRow> = rows.results().map_err(|_| PortError::Serialization)?;
+        Ok(rows.into_iter().next().map(GroupMembershipRow::into_domain))
     }
 
     async fn list_group_members(&self, g: &str) -> PortResult<Vec<GroupMembership>> {

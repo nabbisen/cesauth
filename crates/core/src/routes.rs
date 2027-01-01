@@ -89,6 +89,14 @@ pub mod tenancy_console {
     // ── Tenant catalogue ────────────────────────────────────────────────
     pub const TENANTS:        &str = "/admin/tenancy/tenants";
     pub const TENANTS_NEW:    &str = "/admin/tenancy/tenants/new";
+
+    // ── What the pages read (RFC 189) ───────────────────────────────────
+    // A list takes `?after=<key>` for its next page.
+    pub const TENANTS_JSON:   &str = "/admin/tenancy/tenants.json";
+    pub fn tenant_detail_json(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}/detail.json") }
+    pub fn tenant_organizations_json(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}/organizations.json") }
+    pub fn tenant_groups_json(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}/groups.json") }
+    pub fn tenant_members_json(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}/members.json") }
     pub fn tenant(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}") }
     pub fn tenant_status(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}/status") }
     pub fn tenant_orgs_new(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}/organizations/new") }
@@ -278,7 +286,7 @@ pub mod oidc {
     pub const TOKEN:            &str = "/oidc/token";
     pub const INTROSPECT:       &str = "/oidc/introspect";
     pub const USERINFO:         &str = "/oidc/userinfo";
-    pub const JWKS:             &str = "/.well-known/jwks.json";
+    pub const JWKS:             &str = "/jwks.json";
     pub const DISCOVERY:        &str = "/.well-known/openid-configuration";
     pub const END_SESSION:      &str = "/oidc/end-session";
 }

@@ -144,10 +144,19 @@ cesauth does not calculate prices or send invoices.
 `/admin/tenancy` is for operators: they see and change all tenants.
 Reading works with any admin role; changing needs `operations`.
 
-The console can list and create tenants, change a tenant's status and plan,
-and add members. Pages for organizations, groups and roles exist, but are
-not all linked from the menu; the API is the quicker way for those. Changes
-that are hard to undo show a preview and ask for confirmation.
+The list of tenants shows every tenant, deleted ones too. A tenant's page
+shows the tenant, its subscription, its organizations (deleted ones too), the
+groups directly under it and its members. Long lists come 50 rows at a time,
+with **Show more**. From that page you can change the tenant's status, create
+organizations and groups, add and remove members, open a member's roles and,
+where there is a subscription, change its plan and status. A role that may not
+change anything sees no links to do so.
+
+A user whose home is the tenant belongs to it without being listed as a
+member. The page shows how many there are.
+
+Organizations have their own page. Groups have none yet. Changes that are
+hard to undo show a preview and ask for confirmation.
 
 ## The tenant admin area
 

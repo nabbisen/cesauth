@@ -96,6 +96,10 @@ own admin area.
 api -X POST "$B/api/v1/tenants/TENANT_ID/status" -d '{"status":"suspended"}'
 ```
 
+In the console, open the tenant from
+[`/admin/tenancy`](./tenancy.md#the-tenancy-console) and follow **Change
+status**. A deleted tenant is restored the same way: it stays in the list.
+
 The values are `pending`, `active`, `suspended` and `deleted`, in lower
 case. `deleted` only marks the tenant; nothing is removed.
 

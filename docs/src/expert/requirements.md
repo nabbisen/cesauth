@@ -118,7 +118,7 @@ in the same commit.
 |---|---|---|
 | All pages exist in English and Japanese | Partly | Many server-rendered pages are not translated ([Languages](./i18n.md)) |
 | The operator console is in Japanese only | Changed | It is translated too, by decision of the owner (RFC 185) |
-| Lists are returned page by page | Partly | Only the audit log. RFC 189 adds the tenancy console. |
+| Lists are returned page by page | Partly | The audit log, and the tenant list and tenant page of the tenancy console. Other lists are not. |
 | An API error has a code and a message | Partly | Only a code |
 | A page that fails shows a page; an API that fails answers JSON | Partly | Several admin forms answer with plain text |
 | Request bodies over 1 MiB are refused with 413 | Not met | No limit of our own |

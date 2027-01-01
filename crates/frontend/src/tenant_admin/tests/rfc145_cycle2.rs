@@ -8,6 +8,7 @@
 //! never on the *absence* of a shell/NotFound marker, which an empty
 //! body would also satisfy (RFC 145 cycle-2 handoff §9.1).
 
+use cesauth_core::tenancy::types::{OrganizationRole, TenantMembershipRole};
 use super::common::*;
 use cesauth_core::authz::types::{RoleAssignment, Scope};
 use cesauth_core::tenancy::types::{Group, GroupParent, GroupStatus, Organization, OrganizationStatus};
@@ -98,9 +99,10 @@ fn membership_remove_for_tenant_renders_the_real_page() {
     use super::super::forms::membership_remove::for_tenant;
     let p = principal();
     let t = tenant();
-    let html = for_tenant(&p, &t, "u-alice", "(unknown)", "tok-1");
+    let html = for_tenant(&p, &t, "u-alice", TenantMembershipRole::Owner, "tok-1");
     assert!(html.contains("Remove tenant member: u-alice"),
         "must render the real tenant-membership-remove confirm page, not the shell");
+    assert!(html.contains("Role being removed</th><td>Owner</td>"), "the role in words");
 }
 
 /// 7. `GET /admin/t/:slug/organizations/:oid/memberships/:uid/delete` -> `membership_remove::for_organization`.
@@ -109,9 +111,10 @@ fn membership_remove_for_organization_renders_the_real_page() {
     use super::super::forms::membership_remove::for_organization;
     let p = principal();
     let t = tenant();
-    let html = for_organization(&p, &t, "o-1", "engineering", "u-alice", "(unknown)", "tok-1");
+    let html = for_organization(&p, &t, "o-1", "engineering", "u-alice", OrganizationRole::Admin, "tok-1");
     assert!(html.contains("Remove org member: u-alice"),
         "must render the real org-membership-remove confirm page, not the shell");
+    assert!(html.contains("Role being removed</th><td>Admin</td>"), "the role in words");
 }
 
 /// 8. `GET /admin/t/:slug/groups/:gid/memberships/:uid/delete` -> `membership_remove::for_group`.

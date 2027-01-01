@@ -39,6 +39,10 @@ impl MembershipRepository for InMemoryMembershipRepository {
         self.state.lock().unwrap().tenants.retain(|r| !(r.tenant_id == t && r.user_id == u));
         Ok(())
     }
+    async fn get_tenant_membership(&self, t: &str, u: &str) -> PortResult<Option<TenantMembership>> {
+        Ok(self.state.lock().unwrap().tenants.iter()
+           .find(|r| r.tenant_id == t && r.user_id == u).cloned())
+    }
     async fn list_tenant_members(&self, t: &str) -> PortResult<Vec<TenantMembership>> {
         Ok(self.state.lock().unwrap().tenants.iter()
            .filter(|r| r.tenant_id == t).cloned().collect())
@@ -67,6 +71,10 @@ impl MembershipRepository for InMemoryMembershipRepository {
         self.state.lock().unwrap().orgs.retain(|r| !(r.organization_id == o && r.user_id == u));
         Ok(())
     }
+    async fn get_organization_membership(&self, o: &str, u: &str) -> PortResult<Option<OrganizationMembership>> {
+        Ok(self.state.lock().unwrap().orgs.iter()
+           .find(|r| r.organization_id == o && r.user_id == u).cloned())
+    }
     async fn list_organization_members(&self, o: &str) -> PortResult<Vec<OrganizationMembership>> {
         Ok(self.state.lock().unwrap().orgs.iter()
            .filter(|r| r.organization_id == o).cloned().collect())
@@ -88,6 +96,10 @@ impl MembershipRepository for InMemoryMembershipRepository {
     async fn remove_group_membership(&self, g: &str, u: &str) -> PortResult<()> {
         self.state.lock().unwrap().groups.retain(|r| !(r.group_id == g && r.user_id == u));
         Ok(())
+    }
+    async fn get_group_membership(&self, g: &str, u: &str) -> PortResult<Option<GroupMembership>> {
+        Ok(self.state.lock().unwrap().groups.iter()
+           .find(|r| r.group_id == g && r.user_id == u).cloned())
     }
     async fn list_group_members(&self, g: &str) -> PortResult<Vec<GroupMembership>> {
         Ok(self.state.lock().unwrap().groups.iter()

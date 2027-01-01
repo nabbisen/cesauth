@@ -10,6 +10,7 @@ use super::super::frame::{tenant_admin_frame, TenantAdminTab};
 use cesauth_core::admin::types::{AdminPrincipal, Role};
 #[allow(unused_imports)]
 use cesauth_core::tenancy::AccountType;
+use cesauth_core::tenancy::types::TenantMembershipRole;
 #[allow(unused_imports)]
 use cesauth_core::tenancy::types::{Tenant, TenantStatus};
 #[allow(unused_imports)]
@@ -59,7 +60,7 @@ fn membership_remove_carries_confirm_yes() {
     use crate::tenant_admin::forms::membership_remove::for_tenant;
     let p = principal();
     let t = tenant();
-    let html = for_tenant(&p, &t, "u-bob", "member", "tok-1");
+    let html = for_tenant(&p, &t, "u-bob", TenantMembershipRole::Member, "tok-1");
     // Apply path is gated by confirm=yes, same convention as the
     // 0.14.0 high-risk forms. Without it, a stray POST with no
     // body would silently apply.

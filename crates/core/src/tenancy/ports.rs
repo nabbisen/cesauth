@@ -135,6 +135,8 @@ pub trait MembershipRepository {
         tenant_id: &str,
         user_id:   &str,
     ) -> PortResult<()>;
+    async fn get_tenant_membership(&self, tenant_id: &str, user_id: &str)
+        -> PortResult<Option<TenantMembership>>;
     async fn list_tenant_members(
         &self,
         tenant_id: &str,
@@ -158,6 +160,8 @@ pub trait MembershipRepository {
         org_id:  &str,
         user_id: &str,
     ) -> PortResult<()>;
+    async fn get_organization_membership(&self, org_id: &str, user_id: &str)
+        -> PortResult<Option<OrganizationMembership>>;
     async fn list_organization_members(
         &self,
         org_id: &str,
@@ -174,6 +178,8 @@ pub trait MembershipRepository {
         group_id: &str,
         user_id:  &str,
     ) -> PortResult<()>;
+    async fn get_group_membership(&self, group_id: &str, user_id: &str)
+        -> PortResult<Option<GroupMembership>>;
     async fn list_group_members(
         &self,
         group_id: &str,
