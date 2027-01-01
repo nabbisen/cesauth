@@ -193,7 +193,7 @@ contain database migrations.
 ## See also
 
 - [`docs/src/expert/csrf.md`](../docs/src/expert/csrf.md) — CSRF model.
-- [`docs/src/expert/security.md`](../docs/src/expert/security.md) — broader security model and pre-production release gates.
+- [`docs/src/expert/security.md`](../docs/src/expert/security.md) — the security model: what cesauth defends against, and what it leaves to you.
 - [`docs/src/expert/adr/007-security-response-headers.md`](../docs/src/expert/adr/007-security-response-headers.md) — ADR-007: HTTP security response headers.
 - [`docs/src/deployment/security-headers.md`](../docs/src/deployment/security-headers.md) — operator guide for HTTP security response headers.
 

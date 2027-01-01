@@ -35,6 +35,13 @@ Version numbers after the next release are a plan, not a promise.
 | RFC 177 §4.4 | minor | **Adding a passkey in the browser.** The routes exist, but no page offers it. Decide the order of the sign-in choices at the same time. |
 | any release | patch | **Account deletion requests: a database failure says "not pending".** Cancel and execute answer every error with 409. |
 | any release | patch | **The tenant area's overview shows no plan** when the subscription is not active, although its limits still apply. |
+| any release | patch | **Promoting a trial user has two gaps.** A failure to end the trial token is ignored, and a repeated request gets an error although the first one worked. |
+| any release | patch | **Accepting and withdrawing an invitation at the same moment** can both succeed. The update should apply only to an open invitation. |
+| any release | patch | **Send `cache-control: no-store` on `/api/v1`**, as all other private answers do, and check it for every route. |
+| any release | patch | **Record a successful administrator sign-in.** Today only a failed one leaves an event. |
+| RFC 131 R3 | minor | **Sign in without JavaScript.** `/` and `/login` need it today, against the rendering policy. |
+| RFC first | minor | **Accessibility of all pages.** Only `/` and `/login` are tested. Link errors to their fields, move the focus to the first wrong one, and test the pages behind a sign-in. |
+| owner decides | — | **A note about the sign-in cookie.** It outlives the browser session, which EU guidance does not exempt from consent. Options: end it with the browser, or a "remember me" choice. See [Cookies](docs/src/expert/cookies.md). |
 | any release | patch | **Show the message after an action.** `/me/…` pages store one, also for a failure, and nothing displays it. |
 | any release | minor | **Mail texts.** Say how long a code is valid and that it can be ignored. Give invitations their own text, with the tenant's name. |
 | any release | minor | **Deleting one's own account takes one click.** Ask for the address to be typed, as the design says. |
@@ -105,6 +112,8 @@ Not scheduled. They need demand or a design first.
   ([ADR-013](docs/src/expert/adr/013-i18n.md)). When a deployment needs it.
 - Checking the make of a passkey (FIDO attestation), and FIDO certification.
 - Signing in through another identity provider.
+- Tokens for service accounts (`client_credentials`). The account type exists,
+  but nothing can use it.
 
 **Tenants**
 

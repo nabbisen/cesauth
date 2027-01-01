@@ -140,17 +140,17 @@ The release is in the status line of each file, or in the changelog.
 | [051](./done/051-credential-tenant-id.md) | Add tenant_id to credential tables (data review P2) |
 | [052](./done/052-authz-service-hardening.md) | Authorization service hardening |
 | [053](./done/053-session-audit-hardening.md) | Session audit and cleanup hardening |
-| [054](./done/054-oidc-pkce-coverage.md) | **Status**: Implemented |
-| [055](./done/055-tenancy-service-tests.md) | **Status**: Implemented |
-| [056](./done/056-soft-delete-service.md) | **Status**: Implemented |
-| [057](./done/057-totp-storage-tests.md) | **Status**: Implemented |
-| [058](./done/058-tenant-onboarding-e2e.md) | **Status**: Implemented |
-| [059](./done/059.md) | **Status**: Implemented |
-| [060](./done/060.md) | **Status**: Implemented |
-| [061](./done/061.md) | **Status**: Implemented |
-| [062](./done/062.md) | **Status**: Implemented |
-| [063](./done/063.md) | **Status**: Implemented |
-| [064](./done/064.md) | **Status**: Implemented |
+| [054](./done/054-oidc-pkce-coverage.md) | OIDC and PKCE tests |
+| [055](./done/055-tenancy-service-tests.md) | Tenancy service tests |
+| [056](./done/056-soft-delete-service.md) | Soft-delete service |
+| [057](./done/057-totp-storage-tests.md) | TOTP storage tests |
+| [058](./done/058-tenant-onboarding-e2e.md) | Tenant onboarding, tested end to end |
+| [059](./done/059.md) | Tests for admin policy and introspection |
+| [060](./done/060.md) | Tests for JWT claims |
+| [061](./done/061.md) | Documentation: data model and admin operations |
+| [062](./done/062.md) | Documentation: migration procedures |
+| [063](./done/063.md) | Coverage, with 059 to 062; no subject was recorded |
+| [064](./done/064.md) | Coverage, with 059 to 062; no subject was recorded |
 | [065](./done/065-token-request-tests.md) | oidc/token.rs classify() + TokenResponse tests |
 | [066](./done/066-tenant-admin-ui-invitations.md) | Tenant admin UI: invitation page |
 | [067](./done/067-tenant-admin-ui-deletions.md) | Tenant admin UI: deletion requests page |
@@ -159,16 +159,16 @@ The release is in the status line of each file, or in the changelog.
 | [070](./done/070-final-roadmap-cleanup.md) | ROADMAP update + versions_mapping + final sweep |
 | [071](./done/071-footer-version-hygiene.md) | Footer version hygiene + drift-scan reinforcement |
 | [072](./done/072-html-lang-locale.md) | `<html lang>` attribute locale binding |
-| [073](./done/073-tenant-admin-scope-badge.md) | Tenant admin scope badge 標準化 |
+| [073](./done/073-tenant-admin-scope-badge.md) | One scope badge for the tenant area |
 | [074](./done/074-generic-auth-failure-audit.md) | Generic auth failure copy audit |
 | [075](./done/075-security-summary-card.md) | Security Center mobile state summary card |
-| [076](./done/076-recovery-code-save-gate.md) | Recovery code 保存確認ゲート |
+| [076](./done/076-recovery-code-save-gate.md) | Confirm that recovery codes were saved |
 | [077](./done/077-skip-to-content-link.md) | Skip-to-content link (WCAG 2.4.1) |
-| [078](./done/078-tenant-admin-i18n.md) | Tenant admin UI ページの i18n 化と JA/EN rendering test |
-| [079](./done/079-magic-link-not-configured.md) | Magic Link "not configured" UI 通知 |
+| [078](./done/078-tenant-admin-i18n.md) | Tenant area in two languages, with rendering tests |
+| [079](./done/079-magic-link-not-configured.md) | Notice when mail is not configured |
 | [080](./done/080-audit-log-export.md) | Audit log filtered export (CSV/JSONL) |
 | [081](./done/081-cron-pass-status.md) | Cron pass status surface |
-| [082](./done/082-084-misc.md) | Tenant admin デザイントークン統合 |
+| [082](./done/082-084-misc.md) | Shared design tokens for the tenant area |
 | [085](./done/085-jwt-signer-tests.md) | JWT signer coverage |
 | [086](./done/086-authz-service-tests.md) | authz/service.rs coverage |
 | [087](./done/087-webauthn-auth-reg-tests.md) | WebAuthn authentication.rs + registration.rs coverage |

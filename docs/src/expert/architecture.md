@@ -87,7 +87,11 @@ without a package of its own, so `worker-build` is always given
   can be used only once or that reusing a refresh token ends its family.
 - **Fuzzing and property tests** cover parsers and `redirect_uri` matching.
 
-There are **no automated tests against the Cloudflare adapters**. A
-difference between them and the in-memory ones is only found by running
-`wrangler dev`. When you change an adapter, try the flow by hand; see
+- **Sign-ins against a real Worker** and a local D1, in
+  `credentialed-flows.yml`: a first sign-in through an application, admin
+  tokens, roles, account deletion and the session index.
+
+The last kind is the only one that reaches the **Cloudflare adapters**, and it
+covers only those flows. Other differences between them and the in-memory
+adapters are found only by running `wrangler dev`. When you change an adapter, try the flow by hand; see
 [First OIDC flow](../beginner/first-oidc-flow.md).

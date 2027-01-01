@@ -9,11 +9,10 @@ code.** A test written from the code also passes when the code is wrong.
 
 | State | Meaning |
 |---|---|
-| **Met** | Confirmed in the code on 2026-12-30, for 0.112.0 |
+| **Met** | Confirmed in the code, for 0.112.0 |
 | **Partly**, **Not met** | A gap. The note says what is missing. |
 | **Changed** | A later decision replaced the requirement |
 | **Open** | Two decisions contradict each other, or none was made |
-| **Not checked** | Believed to hold, but not confirmed in this review |
 
 The requirements were first written for 0.78.13 and are restated here in
 short. To change one, use a decision record or an RFC, and update this page
@@ -42,7 +41,7 @@ in the same commit.
 | An organization has its own administrators, limited to it | **Not met** | The role can be assigned but gives no rights. [RFC 190](https://github.com/nabbisen/cesauth/blob/main/rfcs/accepted/190-requirements-the-code-does-not-meet.md) |
 | Organizations and groups can be nested later without a new schema | Met | The parent columns exist and are not used |
 | Groups are deleted by marking them, never by removing the row | Met | |
-| References across tenants are refused by the database | Not checked | |
+| References across tenants are refused by the database | Partly | Only for groups: their organization and parent group. Members, parent organizations and role assignments are not covered. The tenant area checks the user's tenant itself; the operator console and `/api/v1` do not. |
 
 ## Users
 
@@ -55,6 +54,7 @@ in the same commit.
 | Deleting one's own account asks for the address to be typed | Not met | One click. The 30 days in which it can be cancelled do exist. |
 | Trial users are removed after a fixed time | Changed | 7 days instead of 24 hours ([ADR-004](./adr/004-anonymous-trial-promotion.md)) |
 | A trial user cannot be given a role above their own account | Not met | Nothing refuses it |
+| A service account gets its own tokens, without a person | Not met | The account type exists, but `/token` has no `client_credentials` grant |
 
 ## Permissions
 
@@ -65,6 +65,7 @@ in the same commit.
 | One function decides, and no route decides for itself | Changed | Two systems: `check_permission` in the tenant area, `role_allows` for admin tokens. See [Security model](./security.md#two-authorization-systems). |
 | The question is asked for the thing that is changed | **Not met** | All 18 checks ask about the tenant. RFC 190 |
 | Permissions are defined in one place | Met | `PermissionCatalog`, with a test against the database |
+| Operators sign in like other users and have a role | Changed | They use admin tokens ([ADR-002](./adr/002-user-as-bearer-mechanism.md)) |
 
 ## Signing in
 
@@ -76,6 +77,9 @@ in the same commit.
 | A magic-link code has 8 characters, works once and is stored as a hash | Met | |
 | The mail says how long the code is valid, and that it can be ignored | Partly | It says only that the code expires shortly |
 | Turnstile is optional, and asked for after repeated failures | Not met | [Asked for even when not set up](../known-limitations.md#signing-in) |
+| Signing in works without JavaScript | **Not met** | `/` and `/login` need it; the later steps do not ([View rendering policy](./view-rendering-policy.md), RFC 131) |
+| It is clear to which tenant a user signs in | Open | Addresses are unique per tenant, but signing in looks an address up without one |
+| Recovery codes are shown once, and the user is warned when few are left | Met | |
 | The result of an action is shown to the user | Not met | [Messages are stored but never shown](../known-limitations.md#signing-in) |
 
 ## Sessions and tokens
@@ -93,7 +97,7 @@ in the same commit.
 
 | Requirement | State | Note |
 |---|---|---|
-| Every privileged action writes an event | Not checked | [RFC 123](https://github.com/nabbisen/cesauth/blob/main/rfcs/proposed/123-audit-event-completeness.md) would prove it. A refusal because of a low admin role is not recorded. |
+| Every privileged action writes an event | Partly | Every route that changes something has a handler that writes one. Not recorded: a successful administrator sign-in, and a refusal because of a low admin role. Found by reading; [RFC 123](https://github.com/nabbisen/cesauth/blob/main/rfcs/proposed/123-audit-event-completeness.md) would prove it. |
 | Rows are linked by hashes, checked daily, and never changed | Met | [Audit log](./audit-log-hash-chain.md) |
 | An event is never lost silently | **Not met** | Most failed writes leave no trace. RFC 190 |
 | An event names the request it belongs to | **Not met** | The column is always empty. RFC 190 |
@@ -124,6 +128,12 @@ in the same commit.
 | Request bodies over 1 MiB are refused with 413 | Not met | No limit of our own |
 | Every form that changes something has a CSRF token | Partly | Some admin routes rely on the cookie alone (RFC 152) |
 | Operators see when each daily task ran and how it ended | Partly | Stored in KV, but no screen shows it |
+| Messages use plain words and show no internal detail | Partly | Some forms show an internal code ([Interface principles](./interface-principles.md#errors)) |
+| Pages show what the task needs; details are extra | Partly | [Interface principles](./interface-principles.md). Not reviewed page by page. |
+| Pages meet WCAG 2, level AA | Partly | Tested for `/` and `/login` only ([Accessibility](./interface-principles.md#accessibility)) |
+| Pages and private answers are never cached (`no-store`); the discovery document and the keys for five minutes | Partly | `/api/v1` sends no cache header, also where the answer holds a trial user's token |
+| Signing out works only by `POST` | Met | |
+| Development routes do not exist on a deployed Worker | Met | They answer 404 unless `WRANGLER_LOCAL` is `1` |
 
 ## Never do this
 

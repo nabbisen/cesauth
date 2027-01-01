@@ -27,10 +27,12 @@ applications who they are through OpenID Connect. There are no passwords.
   for each tenant's administrators.
 - **Once means once.** Codes, sessions and refresh tokens live in Durable
   Objects, where two requests cannot use the same one.
-- **Passkeys first.** Mailed codes are the fallback.
+- **Passkeys first.** Mailed codes are the fallback. Today every user starts
+  with a mailed code, because no page adds a passkey yet.
 - **Few dependencies**, all of which run on Workers.
-- **Accessible pages**, usable with a keyboard and a screen reader.
-- **Everything sensitive is recorded** in a hash-chained audit log.
+- **Less is more.** A page shows what its task needs, and is made for keyboard
+  and screen reader too.
+- **Sensitive changes are recorded** in a hash-chained audit log.
 
 ## Try it on your computer
 

@@ -8,7 +8,7 @@
 | Secrets | Signing, session, admin, TOTP and mail keys | **Yes**, in your own secret store when you create them |
 | `wrangler.toml` | Resource ids and settings | Yes, in version control |
 | Durable Objects | Sessions, refresh tokens, sign-ins in progress | Cannot be exported. If they are lost, everyone signs in again. |
-| KV | Audit-chain checkpoint, cron status, caches | No |
+| KV | Audit-chain checkpoint, **a standing tamper alarm**, results of the daily tasks | No export is needed, but losing it [makes an alarm disappear](../expert/storage.md#kv-is-small-but-not-disposable). Write down an open alarm before you replace the namespace. |
 | R2 | Unused | No |
 
 D1 and the secrets belong together. **Without the matching

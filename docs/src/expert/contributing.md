@@ -144,13 +144,13 @@ urgent small fixes, work goes in this order:
 
 | Step | Where it is written |
 |---|---|
-| 1. Goals and limits | `ROADMAP.md`, [decision records](./adr/README.md) |
+| 1. Goals and limits | `ROADMAP.md`, [decision records](./adr/) |
 | 2. Requirements | [Requirements](./requirements.md), then the RFC |
 | 3. Outer design and architecture | Decision records, [Architecture](./architecture.md) |
 | 4. Inner design | The RFC's proposed design, then the handoff in `rfcs/handoffs/` |
 | 5. Implementation | Follows the handoff |
 | 6. Tests | The checks above, and what the handoff asks for |
-| 7. Review | Summarised in `ROADMAP.md` and the changelog |
+| 7. Review | The changelog, and for security the [review file](./attack-surface-review-cadence.md#the-review-file) |
 | 8. Release | [Releasing](./releasing.md); the owner authorizes |
 
 If a decision comes up during step 5, stop and write it down first. The login
@@ -190,6 +190,7 @@ history is linear, and tags cannot be moved or deleted.
 1. Register it in `crates/backend/src/lib.rs`.
 2. Add a row to [Route contracts](./route-contracts.md).
 3. If it shows a page, follow the
+   [Interface principles](./interface-principles.md) and the
    [View rendering policy](./view-rendering-policy.md).
 4. If it changes something, protect it as described in
    [CSRF protection](./csrf.md).
@@ -224,6 +225,12 @@ to the private `specs/` or `roles/` by path.
 
 When you write documentation:
 
+- Know for whom you write. **New users** need what cesauth is, a first run
+  and answers to common problems. **Integrators and operators** need
+  references and procedures. **Contributors** need goals, design and how to
+  test. `SUMMARY.md` is ordered in this way; a page serves one of the three.
+- Keep `README.md` short: what it is, why, how to start, where to read on.
+- Write in English, also in code comments.
 - Describe what the code does today, not when it was added. History belongs
   in the changelog.
 - **Compare it with [Requirements](./requirements.md) first.** The code can be

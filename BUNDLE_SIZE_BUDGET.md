@@ -126,7 +126,7 @@ writes one path), and `wasm-bindgen` 0.2.128 was measured **deterministic**
 varies arises **before** `wasm-bindgen`, in what `cargo`/`rustc` emit when the
 crate is recompiled. **That cause is not identified**, and making the build
 environment-reproducible (a pinned image, path remapping, a fixed epoch) is
-deferred to 1.0 hardening; RFC 133 owns both.
+not scheduled; RFC 133 owns both.
 
 Measurement at 0.81.2. It is old, and kept because it shows the method; the
 app has grown since. **Gzip figures are

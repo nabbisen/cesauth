@@ -14,7 +14,7 @@ environment's database name.
 | The last deploy broke something | Nothing | [A bad deploy](#a-bad-deploy) |
 | A migration damaged data | Writes since the restore point | [A migration went wrong](#a-migration-went-wrong) |
 | Rows were deleted or changed | Writes since the restore point | [Data was damaged](#data-was-damaged) |
-| The signing key leaked | Everyone's sessions | [A JWT signing key leaked](#a-jwt-signing-key-leaked) |
+| The signing key leaked | Access tokens already issued. Users stay signed in, unless you replace the session key too. | [A JWT signing key leaked](#a-jwt-signing-key-leaked) |
 | The signing key was lost | Nothing | [A JWT signing key was lost](#a-jwt-signing-key-was-lost) |
 | An attacker had Cloudflare access | Everyone's sessions, every credential | [The account was compromised](#the-cloudflare-account-was-compromised) |
 | The Worker used the wrong database | Depends | [Wrong database](#the-worker-used-the-wrong-database) |

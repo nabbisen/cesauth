@@ -70,8 +70,11 @@ sign-in page.
 
 ## Option C — no mail
 
-This is a valid choice if every user signs in with a passkey. Magic links
-and invitations will not work.
+**Nobody new can sign in without mail.** A passkey can only be added after
+signing in, and a first sign-in needs a mailed code. cesauth also has
+[no page for adding a passkey](../known-limitations.md#signing-in) yet. Run
+without mail only if every user already has a passkey, and you accept that
+a user who loses it cannot get back in.
 
 ## Local development
 

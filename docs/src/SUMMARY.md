@@ -72,6 +72,7 @@
 - [Contributing](./expert/contributing.md)
 - [Releasing](./expert/releasing.md)
 - [Code style](./expert/code-style.md)
+- [Interface principles](./expert/interface-principles.md)
 - [View rendering policy](./expert/view-rendering-policy.md)
 - [Route contracts](./expert/route-contracts.md)
 - [Private document manifest](./expert/private-document-manifest.md)

@@ -10,7 +10,7 @@ cesauth is one Cargo workspace with seven crates in `crates/`:
 | `backend` | The Worker: routes, configuration, cookies, audit writing, daily tasks | Worker |
 | `frontend` | The browser app (Leptos) and the HTML templates the Worker uses | Browser and Worker |
 | `migrate` | `cesauth-migrate`, a command-line tool to [export and check data](../deployment/data-migration.md) | Your computer |
-| `migrate-test` | Tests for `migrate` | Tests |
+| `migrate-test` | Runs all files in `migrations/` against SQLite and checks the resulting schema | Tests |
 
 Other directories:
 
@@ -20,6 +20,7 @@ Other directories:
 | `docs/` | This book |
 | `rfcs/` | Design documents: `proposed`, `accepted`, `done` and so on |
 | `scripts/` | Checks that also run in CI |
+| `e2e/` | Browser tests (Playwright) |
 | `fuzz/`, `verification/` | Fuzz targets; the formal-verification pilot |
 | `wrangler.toml` | Worker configuration |
 

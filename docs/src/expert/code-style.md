@@ -1,8 +1,8 @@
 # Code style: hand-aligned columns are house style
 
-**Status.** Amends [RFC 029](../../../rfcs/done/029-rustfmt-toml-review.md)
+**Status.** Amends [RFC 029](https://github.com/nabbisen/cesauth/blob/main/rfcs/done/029-rustfmt-toml-review.md)
 (`rustfmt.toml` necessity review). See
-[RFC 125 §5](../../../rfcs/done/125-release-gate-integrity-restoration.md#5-the-formatting-decision-with-evidence)
+[RFC 125 §5](https://github.com/nabbisen/cesauth/blob/main/rfcs/done/125-release-gate-integrity-restoration.md#5-the-formatting-decision-with-evidence)
 for the measurement behind this decision.
 
 ## The decision
@@ -14,7 +14,7 @@ parameter lists — are **house style**, not a formatting lapse.
 
 ## Why
 
-[RFC 029](../../../rfcs/done/029-rustfmt-toml-review.md) removed
+[RFC 029](https://github.com/nabbisen/cesauth/blob/main/rfcs/done/029-rustfmt-toml-review.md) removed
 `rustfmt.toml` on the basis that the codebase formatted identically to
 stable `rustfmt` defaults. That was true at the time. It no longer is:
 as of this decision, `cargo fmt --check` on `main` reports 4,568 diff

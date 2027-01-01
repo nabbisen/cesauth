@@ -29,7 +29,7 @@ either way, so a forgotten `--remote` looks like success. `wrangler secret`,
 | Binding | Kind | Used for |
 |---|---|---|
 | `DB` | D1 | Users, clients, tenancy, audit log |
-| `CACHE` | KV | Audit-chain checkpoint, cron status, caches |
+| `CACHE` | KV | Audit-chain checkpoint and alarm, results of the daily tasks, Turnstile flags. Despite its name, [not disposable](../expert/storage.md#kv-is-small-but-not-disposable). |
 | `AUTH_CHALLENGE` | Durable Object | Authorization codes, magic links, ceremonies |
 | `REFRESH_TOKEN_FAMILY` | Durable Object | Refresh-token rotation |
 | `ACTIVE_SESSION` | Durable Object | Sessions |

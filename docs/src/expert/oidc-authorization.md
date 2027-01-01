@@ -10,7 +10,7 @@ because the user already has a session, or sends the user to `/login`.
 | `response_type` | yes | Must be `code` |
 | `client_id` | yes | A registered client |
 | `redirect_uri` | yes | Must match a registered value exactly |
-| `code_challenge` | when the client requires PKCE, which is the default | Base64url SHA-256 of the verifier |
+| `code_challenge` | yes | Base64url SHA-256 of the verifier. PKCE cannot be switched off for a client. |
 | `code_challenge_method` | yes | `S256` |
 | `scope` | no | Space separated. Include `openid` to get an ID token. |
 | `state` | no, but send it | Returned unchanged. Your application must check it. |

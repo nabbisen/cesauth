@@ -36,50 +36,33 @@ same kind of redirect, and authorise nothing.
 
 ## Legal posture (GDPR / ePrivacy)
 
-cesauth does not display a cookie consent banner. The decision
-rests on the following analysis of EU regulations, which is the
-strictest of the regulatory regimes the project targets:
+This is information for operators, not legal advice. cesauth shows no cookie
+banner and no notice. **Whether that is enough for your users is for you to
+decide.**
 
-- **ePrivacy Directive 2002/58/EC + 2009 amendment** ("Cookie Law")
-  Article 5(3) requires user consent for "the storing of
-  information, or the gaining of access to information already
-  stored, in the terminal equipment of a subscriber or user".
-- The same Article exempts cookies that are
-  "**strictly necessary** for the provision of [an information
-  society service] explicitly requested by the subscriber or user."
-- **EDPB Guidelines 5/2020** §3.1.1 enumerates the recognized
-  strictly-necessary categories. Among them: **authentication
-  cookies**, **CSRF protection cookies**, and "**user interface
-  customization**" cookies that are session-scoped and triggered
-  by user action.
+In the EU, Article 5(3) of the ePrivacy Directive (2002/58/EC) asks for
+consent before something is stored in a browser, unless it is strictly
+necessary for a service the user explicitly asked for. What that covers is
+explained in
+[Opinion 04/2012](https://ec.europa.eu/justice/article-29/documentation/opinion-recommendation/files/2012/wp194_en.pdf)
+of the former Article 29 Working Party:
 
-Mapping cesauth's cookies onto those categories:
+| Cookies | What the opinion says |
+|---|---|
+| `_pending`, `_totp`, `_totp_enroll`, `_login_next` and `_flash` | State that the user's own action needs, for minutes. That is close to its exempt "user input" cookies. |
+| `-csrf` | Protects the sign-in the user asked for, until the browser closes. Close to its exempt "user centric security" cookies. |
+| `_session`, `_admin` | Sign-in cookies are exempt **for the duration of a browser session**. Persistent ones, which survive closing the browser, are **not** (section 3.2). |
 
-- `_session` — authentication cookie. Exempt.
-- `_pending`, `_totp`, `_totp_enroll`, `_login_next` — multi-step
-  authentication continuation. Same exemption (the flow is the
-  user-requested service, the cookie is the only practical way
-  to maintain its state across HTTP requests).
-- `-csrf` — CSRF protection cookie. Exempt by EDPB §3.1.1's
-  named list.
-- `cesauth_admin` — authentication cookie for operators. Exempt.
-- `_flash` — falls under "user interface customization": user
-  triggers a POST (e.g., disable TOTP), the next page must
-  reflect the result, the cookie is the standard mechanism. The
-  payload is a closed dictionary with no identity / tracking /
-  analytics surface; it is short-lived (60 s); it cannot be
-  used for cross-user correlation.
+**The session and admin cookies are persistent**: both have a fixed lifetime.
+The opinion suggests a short note beside the sign-in form, such as "remember
+me (uses cookies)". cesauth's sign-in page has none and cannot be given one
+by configuration. A shorter `SESSION_TTL_SECS` shortens the time but does not
+change the kind of cookie.
 
-Independent supporting evidence: Rails (`flash`), Django
-(`messages`), Flask (`flash()`), and similar mainstream
-frameworks all treat their flash-message cookies as essential
-without consent banners. cesauth's posture is consistent with
-that established practice.
-
-**GDPR Article 13 transparency** (the obligation to inform users about
-data processing) is independent of the consent rule. This document
-satisfies the transparency obligation by enumerating every
-cookie, its purpose, and its lifetime.
+Telling users how their data is processed (Article 13 of the GDPR) is a
+separate duty, and yours. The inventory above can help you to write that
+text. It does not replace it: cesauth also stores addresses, IP addresses and
+browser names, for example in the [audit log](./audit-log-hash-chain.md).
 
 ## Cookies you add yourself
 
@@ -92,4 +75,4 @@ pages.
 ## Keeping this page correct
 
 A release that adds a cookie, or changes its lifetime or attributes, must
-update this table and say why the cookie is strictly necessary.
+update this table, and check the cookie against the section above.

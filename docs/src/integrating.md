@@ -109,7 +109,8 @@ also `name` if the user has one.
 
 - **Use `sub` to recognise the user**, never the address, which can change.
 - **`email_verified` can be `false`.** Do not link accounts by address then.
-- Read the claims from the ID token. `/userinfo` does not work yet.
+- Read the claims from the ID token. `/userinfo` returns the same kind of
+  claims for an access token, and is useful when they may have changed.
 
 ### Refresh tokens work once
 

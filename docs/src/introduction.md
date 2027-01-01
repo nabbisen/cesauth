@@ -20,7 +20,10 @@ The name comes from **caesium (Cs)**, the element that defines the second.
   [changelog](https://github.com/nabbisen/cesauth/blob/main/CHANGELOG.md)
   announces it.
 
-All pages were last compared with the code on 2026-12-29, and what 0.112.0 changed on 2026-12-30.
+The pages describe the newest code on `main`, which can be ahead of the last
+release. What cesauth *must* do, and where it does not do it yet, is in
+[Requirements](./expert/requirements.md). Did you find a mistake? Please open
+an issue.
 
 ## Where to start
 
@@ -39,9 +42,11 @@ All pages were last compared with the code on 2026-12-29, and what 0.112.0 chang
 1. **Small.** No passwords, no SAML, no LDAP.
 2. **Once means once.** Codes, sessions and refresh tokens are kept where
    two requests cannot use the same one.
-3. **Passkeys first.** Mailed codes are the fallback.
+3. **Passkeys first.** Mailed codes are the fallback. Today every user starts
+   with a mailed code, because no page adds a passkey yet.
 4. **Few dependencies.**
-5. **Accessible pages.** They can be used with a keyboard and a screen
-   reader.
-6. **Everything sensitive is recorded** in an audit log in which later
-   changes can be noticed.
+5. **Less is more.** A page shows what its task needs, and works with a
+   keyboard and a screen reader. See
+   [Interface principles](./expert/interface-principles.md).
+6. **Sensitive changes are recorded** in an audit log in which later changes
+   can be noticed. [Not every gap is closed](./known-limitations.md#operations).

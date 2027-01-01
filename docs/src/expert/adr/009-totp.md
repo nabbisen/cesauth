@@ -12,6 +12,9 @@ chapter exists, and there are no outstanding design questions.
 > **Since then (2026-12-30).** §Q7 skips the code after a passkey because the
 > device verified the user. cesauth does not check that it did; RFC 190.
 >
+> **Since then (2027-01-01).** The references say that enrolment requires a
+> confirmed address. No code checks this at enrolment.
+>
 > **Since then (2026-12-29).** Only one key, `TOTP_ENCRYPTION_KEY`, is ever
 > read. **Do not follow the rotation described under old keys: it locks out
 > every user with an authenticator app.** Recovery codes are hashed with

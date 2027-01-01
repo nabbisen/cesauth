@@ -28,6 +28,19 @@ These standard codes are never sent: `unauthorized_client`,
 The admin API uses its own words, for example `invalid_json`,
 `plan_inactive` or `quota_exceeded:max_organizations`.
 
+`POST /api/v1/anonymous/promote` uses these:
+
+| Code | Status | Meaning |
+|---|---|---|
+| `invalid_json`, `invalid_email` | 400 | The body or the address is malformed |
+| `handle_and_code_must_be_paired` | 400 | Send both for the second step, neither for the first |
+| `invalid_or_expired_handle` | 400 | Start again with the first step |
+| `email_mismatch` | 400 | The address differs from the one in the first step |
+| `verification_failed` | 400 | Wrong code |
+| `email_already_registered` | 400 | The address has an account; sign in to it instead |
+| `not_anonymous` | 400, 401 | The trial user is already a normal user |
+| `missing_bearer`, `unknown_token`, `token_expired`, `user_not_found` | 401 | No trial token was sent, or it can no longer be used |
+
 ## Status codes
 
 | Status | When |

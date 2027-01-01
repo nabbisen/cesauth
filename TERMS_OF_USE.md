@@ -24,9 +24,12 @@ relies on Workers-native primitives:
   serialized-rotation guarantees that underpin authentication
   security.
 - **D1** — for the relational state (users, clients,
-  authenticators, grants) and the append-only audit log.
-- **KV** — as a cache.
-- **Turnstile** — for risk escalation.
+  authenticators, grants) and the audit log, which is hash-chained
+  and kept for a year by default.
+- **KV** — for small operational records, such as the last result of
+  the audit check.
+- **Turnstile** — optional, and
+  [not working yet](docs/src/known-limitations.md#signing-in).
 
 There is no self-hosted, Docker, or alternative-cloud build target.
 Porting cesauth off Cloudflare would require re-implementing the
@@ -46,10 +49,10 @@ later.
 Deploying cesauth means deploying to Cloudflare, which means you
 are bound by Cloudflare's published policies. In particular:
 
-- **[Cloudflare Terms of Service](https://www.cloudflare.com/terms/)**
-- **[Cloudflare Acceptable Use Policy](https://www.cloudflare.com/website-terms/)**
-- **[Cloudflare Self-Serve Subscription Agreement](https://www.cloudflare.com/terms/)**
-  (or the applicable enterprise agreement for larger deployments)
+- **[Self-Serve Subscription Agreement](https://www.cloudflare.com/terms/)**,
+  or your enterprise agreement
+- **[Service-Specific Terms for the Developer Platform](https://www.cloudflare.com/service-specific-terms-developer-platform/)**,
+  which cover Workers, Durable Objects, D1 and KV
 
 These documents are authoritative. Nothing here supersedes them; if
 a provision here conflicts with a Cloudflare term, the Cloudflare
@@ -69,8 +72,8 @@ activity that would violate Cloudflare's terms, including:
   to enumerate or harass email addresses.
 - Circumvention of Cloudflare's rate limits, abuse protections, or
   billing controls.
-- Any activity prohibited by Cloudflare's Acceptable Use Policy,
-  whether or not it is specifically enumerated above.
+- Any other activity those terms prohibit, whether or not it is listed
+  above.
 
 cesauth's Magic Link flow can in principle send email to
 user-supplied addresses. It is your responsibility to ensure that
@@ -103,7 +106,7 @@ or committed-use quota behind it.
 ## 4. Abuse reporting
 
 If you believe a deployed cesauth instance is being operated in
-violation of these terms, Cloudflare's AUP, or applicable law:
+violation of these terms, Cloudflare's terms, or applicable law:
 
 - **Report abuse of the deployment's operator** via Cloudflare's
   abuse channel: <https://abuse.cloudflare.com>. The operator is
@@ -156,4 +159,4 @@ recommend re-reading this document after any cesauth upgrade.
 
 ---
 
-*Last updated: 2026-12-29*
+*Last updated: 2027-01-01*

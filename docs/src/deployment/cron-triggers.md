@@ -21,7 +21,7 @@ Six passes run in this order. A failure in one does not stop the others.
 | `session_index_audit` | Compares the session index with the live sessions and reports drift. | no |
 | `audit_retention` | Deletes audit rows older than `AUDIT_RETENTION_DAYS` (365). | **yes** |
 | `session_index_repair` | Repairs that drift if `SESSION_INDEX_AUTO_REPAIR = "true"`. Otherwise it reports what it would do. | no |
-| `deletion_sweep` | Carries out approved user-deletion requests whose waiting period has ended. | **yes** |
+| `deletion_sweep` | Deletes users whose request is still open when its waiting period ends. Nobody has to approve it. | **yes** |
 
 `sweep` is also meant to remove abandoned authenticator-app enrolments
 older than 24 hours. It currently does so only on days when at least one

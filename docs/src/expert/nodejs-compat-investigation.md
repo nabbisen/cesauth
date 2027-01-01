@@ -1,7 +1,13 @@
 # `nodejs_compat` Investigation
 
 > **Historical record.** An investigation from the time of RFC 025. Outcome:
-> the flag has been removed from `wrangler.toml`.
+> the flag was removed from `wrangler.toml` in 0.55.0 (RFC 038).
+>
+> **Correction (2027-01-01).** The result below is credited to RFC 029, but
+> that RFC examined `rustfmt.toml`, and no figures for this experiment were
+> found in the repository. Treat "0 diff" as unproven. What is certain: no
+> code uses a Node.js API, and every release since 0.55.0 was built and run
+> without the flag.
 
 **RFC 025 — Step 2**
 

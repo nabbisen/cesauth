@@ -42,11 +42,12 @@ Before you deploy, use the
 | Secret | If it leaks |
 |---|---|
 | `JWT_SIGNING_KEY` | Anyone can issue tokens for any user |
-| `SESSION_COOKIE_KEY` | Sessions still need a valid server-side entry, but the signature no longer protects them |
+| `SESSION_COOKIE_KEY` | Sessions still need a valid server-side entry, but the signature no longer protects them. The same holds for the short message after an action, whose key is derived from this one. |
 | `ADMIN_API_KEY` | Full control of the admin API |
 | `TOTP_ENCRYPTION_KEY` | Together with a copy of the database, all authenticator codes |
 
-Each key has one job, so losing one does not expose the others.
+No key is derived from a secret in another row, so losing one does not
+expose the others.
 [Secrets](../deployment/secrets.md) explains how to create and replace them,
 and [Disaster recovery](../deployment/disaster-recovery.md) what to do after
 a leak.

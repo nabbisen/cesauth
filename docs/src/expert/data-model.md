@@ -35,6 +35,7 @@ erDiagram
     users ||--o{ role_assignments : has
     roles ||--o{ role_assignments : ""
     users ||--o{ authenticators : "passkeys"
+    tenants ||--o{ authenticators : ""
     users ||--o{ totp_authenticators : ""
     users ||--o{ totp_recovery_codes : ""
     users ||--o{ user_sessions : ""

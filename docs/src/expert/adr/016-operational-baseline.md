@@ -6,7 +6,9 @@
 
 > **Since then (2026-12-29).** All daily tasks run in **one** invocation, so
 > their limits add up. `SESSION_INDEX_AUDIT_BATCH_LIMIT` is not read; the
-> limit is fixed at 1000. The `nodejs_compat` flag is gone. See [Cron
+> limit is fixed at 1000. The `nodejs_compat` flag is gone;
+> the measurement credited to RFC 029 below was
+> [not found](https://github.com/nabbisen/cesauth/blob/main/docs/src/expert/nodejs-compat-investigation.md). See [Cron
 > Triggers](../../deployment/cron-triggers.md).
 
 ## Context

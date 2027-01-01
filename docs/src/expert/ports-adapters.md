@@ -56,7 +56,8 @@ Their tests state what every adapter must do:
 - Two users in one tenant cannot have the same address, whatever the case
   of its letters.
 
-These tests **do not run against the Cloudflare adapters**. If you change
+These tests **do not run against the Cloudflare adapters**. Only a few whole
+flows do ([Testing](./architecture.md#testing)). If you change
 one of those, compare it with its in-memory twin line by line and try it
 with `wrangler dev`.
 

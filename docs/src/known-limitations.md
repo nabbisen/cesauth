@@ -18,6 +18,7 @@ running Worker. "Read" means found in the source code but not exercised.
 | What happens | Basis | What you can do |
 |---|---|---|
 | **There is no page for adding a passkey.** The routes `/webauthn/register/…` work, but nothing in the browser calls them. New users therefore cannot use passkeys. | Read | Build that page yourself, on the same hostname. |
+| **The sign-in page needs JavaScript.** Without it, `/` and `/login` show no form. | Read | There is no way around it today. Tell your users. |
 | A user who is sent to sign in from a `/me/…` page does not return to that page. | Read | Open the page again. |
 | **A passkey is accepted even if the device did not ask for a PIN or fingerprint**, and no authenticator code is asked for afterwards. | Read | Do not count a passkey sign-in as two factors. |
 | The message after an action on a `/me/…` page is never shown, not even when ending other sessions failed. | Read | Check the list of sessions afterwards. |
@@ -55,6 +56,7 @@ running Worker. "Read" means found in the source code but not exercised.
 | Redacted exports still contain email addresses in the audit log. | Read | Treat them as personal data. |
 | **After audit retention deletes its first rows, "Verify now" reports tampering that did not happen.** The daily check does not have this problem. | Tested | Do not use "Verify now" once rows have been deleted, or set `AUDIT_RETENTION_DAYS = "0"`. By default nothing is deleted before 365 days. If the false alarm is already there, see [When the check fails](./expert/audit-log-hash-chain.md#when-the-check-fails). |
 | **An audit event can be lost without a trace** when the database does not answer. The action itself succeeds. | Read | Compare important changes with the log of your deployment tool or ticket. |
+| A successful administrator sign-in is not recorded; only a failed one is. | Read | Look for the actions of the token in the audit log. |
 | Log lines and audit rows do not carry a request id, so they cannot be matched to each other. | Read | Compare the time, the subject and the client. |
 | The shorter retention for introspection events has no effect. They are kept as long as the rest. | Read | Expect more rows if you use `/introspect` heavily. |
 | Abandoned authenticator-app enrolments are cleaned up only on some days. | Read | [Delete them by hand](./deployment/totp.md#unfinished-enrolments). |

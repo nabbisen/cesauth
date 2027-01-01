@@ -2,6 +2,11 @@
 
 **Status**: **Accepted (v0.34.0)**.
 
+> **Since then (2027-01-01).** The SQL example under "Operator-visible
+> changes" finds nothing. The details are a JSON text inside `reason`, so the
+> condition must read `json_extract(json_extract(payload, '$.reason'),
+> '$.was_retired') = 1`, and the last line `ORDER BY seq DESC`.
+
 **Context**: cesauth has implemented family-based refresh token
 rotation since v0.4 — the `RefreshTokenFamilyStore` trait
 (`crates/core/src/ports/store.rs`) plus a Durable Object

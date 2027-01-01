@@ -90,7 +90,9 @@ or API shows or clears the counter.
 
 If they lost their authenticator app, see
 [A user lost their phone](./totp.md#a-user-lost-their-phone). If they lost
-their only passkey, they can use a magic link and register a new one.
+their only passkey, they can sign in with a mailed code. They cannot add a
+new passkey, because [no page offers it](../known-limitations.md#signing-in)
+yet.
 
 ## Mail does not arrive
 

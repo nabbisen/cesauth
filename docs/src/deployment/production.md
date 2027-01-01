@@ -130,8 +130,9 @@ every user who has enrolled an authenticator app.
 
 Magic Link sign-in and invitations need a mail route. Without one, users
 see "check your inbox" and nothing arrives. Set up one of the two options
-in [Email delivery](./email-delivery.md) now. If you run passkeys only,
-you can skip this step.
+in [Email delivery](./email-delivery.md) now. Do not skip this step, even
+if you want your users to have passkeys: the first sign-in of every user
+needs a mailed code.
 
 ## Step 8 — Check, build and deploy
 

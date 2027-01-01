@@ -50,6 +50,19 @@ costs nothing.
    audit workflow opens issues but never closes them), move finished RFCs to
    `done/`, and update `ROADMAP.md`.
 
+## What the release must leave true
+
+Before step 6, check both. They are easy to forget because no script can:
+
+- **Every page matches what the release changed**: requirements, design and
+  behaviour. Compare each page with [Requirements](./requirements.md) and the
+  decision records as well as with the code.
+- **The security review is done.** If the release adds a flow of data or an
+  outside service, or changes how someone signs in or what they may do,
+  update the [security model](./security.md). Otherwise confirm that the
+  existing protections still hold. See
+  [Per release](./attack-surface-review-cadence.md#per-release).
+
 ## Tags
 
 Tags are `X.Y.Z` **without `v`**, like the headings in the changelog. A tag

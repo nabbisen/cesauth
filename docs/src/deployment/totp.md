@@ -2,8 +2,10 @@
 
 TOTP adds a second step after a **magic-link** sign-in: a six-digit code
 from an authenticator app. Users turn it on for themselves. Passkey
-sign-in never asks for it, because a passkey already proves possession of
-a device ([ADR-009](../expert/adr/009-totp.md)).
+sign-in never asks for it, because the device is supposed to have checked a
+PIN, fingerprint or face ([ADR-009](../expert/adr/009-totp.md)). cesauth does
+[not confirm that yet](../known-limitations.md#signing-in), so do not count a
+passkey as two factors.
 
 You cannot require TOTP for all users today.
 
