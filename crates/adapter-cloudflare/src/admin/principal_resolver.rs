@@ -107,8 +107,8 @@ impl AdminPrincipalResolver for CloudflareAdminPrincipalResolver<'_> {
              FROM admin_tokens WHERE token_hash = ?1"
         )
             .bind(&[hash.into()])
-            .map_err(|_| PortError::Unavailable)?;
-        let rows = stmt.all().await.map_err(|_| PortError::Unavailable)?;
+            .map_err(|e| run_err("admin_tokens.resolve bind", e))?;
+        let rows = stmt.all().await.map_err(|e| run_err("admin_tokens.resolve run", e))?;
         let rows: Vec<AdminTokenRow> = rows.results().map_err(|_| PortError::Serialization)?;
 
         let row = rows.into_iter().next().ok_or(PortError::NotFound)?;

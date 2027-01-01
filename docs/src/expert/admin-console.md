@@ -105,7 +105,9 @@ has not been used since 0.32.0. No alert is raised from this data today.
 
 The console uses the same headers as the other pages; see
 [Security headers](../deployment/security-headers.md). A request without a
-valid token gets `401`, and one whose role is too low gets `403`.
+valid token gets `401`, and one whose role is too low gets `403`. If the token
+cannot be checked because the database does not answer, the request gets
+`503`, and no failed sign-in is recorded. That holds for `/api/v1` too.
 
 ## Source
 

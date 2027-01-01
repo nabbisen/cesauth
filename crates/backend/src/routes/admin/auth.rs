@@ -28,6 +28,7 @@ use cesauth_cf::admin::CloudflareAdminPrincipalResolver;
 use cesauth_core::admin::policy::role_allows;
 use cesauth_core::admin::ports::{AdminPrincipalResolver, AuthFailure};
 use cesauth_core::admin::types::{AdminAction, AdminPrincipal};
+use cesauth_core::ports::PortError;
 use time::OffsetDateTime;
 use worker::{Env, Request, Response, Result};
 
@@ -75,17 +76,31 @@ fn bearer(req: &Request) -> Option<String> {
 }
 
 /// `AuthFailure` reason string for the `AdminLoginFailed` audit event.
-/// `pub(crate)` because `admin_login.rs` needs the identical mapping for
-/// its own two direct `resolve()` calls (it bypasses `resolve_from_request`
-/// entirely, since it is validating a bearer that is not yet attached to
-/// the request the normal way).
-pub(crate) fn failure_reason(f: AuthFailure) -> &'static str {
+/// `None` when nobody failed to sign in: the token could not be checked.
+fn failure_reason(f: AuthFailure) -> Option<&'static str> {
     match f {
-        AuthFailure::MissingBearer    => "missing_bearer",
-        AuthFailure::UnknownToken     => "unknown_token",
-        AuthFailure::DisabledToken    => "disabled_token",
-        AuthFailure::InsufficientRole => "insufficient_role",
+        AuthFailure::MissingBearer    => Some("missing_bearer"),
+        AuthFailure::UnknownToken     => Some("unknown_token"),
+        AuthFailure::DisabledToken    => Some("disabled_token"),
+        AuthFailure::InsufficientRole => Some("insufficient_role"),
+        AuthFailure::Unavailable      => None,
     }
+}
+
+/// What a token that did not resolve leads to: a failed sign-in in the audit
+/// log, or the cause of the failure in the server log. `pub(crate)` for
+/// `admin_login.rs`, which resolves a token that is not yet on the request.
+pub(crate) async fn refuse_token(env: &Env, e: PortError) -> AuthFailure {
+    let cause = format!("{e:?}");
+    let f = AuthFailure::from(e);
+    match failure_reason(f) {
+        Some(reason) => {
+            audit::write_owned(env, EventKind::AdminLoginFailed, None, None, Some(reason.into()))
+                .await.ok();
+        }
+        None => worker::console_error!("admin token could not be checked: {cause}"),
+    }
+    f
 }
 
 /// Resolve an already-extracted bearer (or its absence) to an
@@ -114,14 +129,7 @@ async fn resolve_bearer(
             let _ = resolver.touch_last_used(&p.id, now).await;
             Ok(p)
         }
-        Err(e) => {
-            let f: AuthFailure = e.into();
-            audit::write_owned(
-                env, EventKind::AdminLoginFailed, None, None,
-                Some(failure_reason(f).into()),
-            ).await.ok();
-            Err(f)
-        }
+        Err(e) => Err(refuse_token(env, e).await),
     }
 }
 
@@ -167,16 +175,22 @@ pub fn ensure_role_allows(
     }
 }
 
-/// Render the canonical 401/403 response for an [`AuthFailure`].
-///
-/// Missing / disabled / unknown bearer -> 401 (with
-/// `WWW-Authenticate: Bearer` so browser clients present a login
-/// prompt). Insufficient role -> 403.
+/// Missing / disabled / unknown bearer -> 401. Insufficient role -> 403.
+/// The token could not be checked -> 503.
+fn failure_status(f: AuthFailure) -> u16 {
+    match f {
+        AuthFailure::MissingBearer
+        | AuthFailure::UnknownToken
+        | AuthFailure::DisabledToken    => 401,
+        AuthFailure::InsufficientRole   => 403,
+        AuthFailure::Unavailable        => 503,
+    }
+}
+
+/// Render the canonical response for an [`AuthFailure`]. A 401 carries
+/// `WWW-Authenticate: Bearer` so browser clients present a login prompt.
 pub fn forbidden_response(f: AuthFailure) -> Response {
-    let status = match f {
-        AuthFailure::InsufficientRole => 403,
-        _                             => 401,
-    };
+    let status = failure_status(f);
     let mut resp = Response::error(f.message(), status)
         .unwrap_or_else(|_| Response::empty().unwrap().with_status(status));
     let h = resp.headers_mut();

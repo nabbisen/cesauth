@@ -203,6 +203,9 @@ pub enum AuthFailure {
     /// Bearer present, matched a principal, but the principal's role is
     /// not allowed for the requested action.
     InsufficientRole,
+    /// The token could not be checked. Nothing is known about it, so this is
+    /// not a failed sign-in.
+    Unavailable,
 }
 
 impl AuthFailure {
@@ -214,20 +217,20 @@ impl AuthFailure {
             AuthFailure::UnknownToken     => "unknown admin token",
             AuthFailure::DisabledToken    => "admin token is disabled",
             AuthFailure::InsufficientRole => "role not permitted",
+            AuthFailure::Unavailable      => "the admin token could not be checked; try again",
         }
     }
 }
 
 impl From<PortError> for AuthFailure {
-    /// Convenience: most adapters return `NotFound` for unknown/disabled
-    /// tokens; map to `UnknownToken` by default. Adapters that can
-    /// distinguish disabled from unknown return `PreconditionFailed`,
-    /// which we treat as `DisabledToken`.
+    /// Only `NotFound` says that the token is unknown, and only
+    /// `PreconditionFailed` that it must not be used. Everything else says
+    /// nothing about the token.
     fn from(e: PortError) -> Self {
         match e {
             PortError::NotFound              => AuthFailure::UnknownToken,
             PortError::PreconditionFailed(_) => AuthFailure::DisabledToken,
-            _                                => AuthFailure::UnknownToken,
+            PortError::Conflict | PortError::Unavailable | PortError::Serialization => AuthFailure::Unavailable,
         }
     }
 }

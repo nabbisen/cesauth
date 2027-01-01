@@ -320,3 +320,23 @@ fn alert_counts_group_by_level() {
     assert_eq!(c.warn,     2);
     assert_eq!(c.info,     1);
 }
+
+// RFC 189 §3.3: a page tells "not signed in" from "loading failed", so a
+// database failure must not look like a bad token.
+
+#[test]
+fn only_an_absent_or_refused_token_is_a_failed_sign_in() {
+    use super::ports::AuthFailure;
+    use crate::ports::PortError;
+
+    for (error, failure) in [
+        (PortError::NotFound, AuthFailure::UnknownToken),
+        (PortError::PreconditionFailed("token disabled"), AuthFailure::DisabledToken),
+        (PortError::Conflict, AuthFailure::Unavailable),
+        (PortError::Unavailable, AuthFailure::Unavailable),
+        (PortError::Serialization, AuthFailure::Unavailable),
+    ] {
+        let case = format!("{error:?}");
+        assert_eq!(AuthFailure::from(error), failure, "{case}");
+    }
+}

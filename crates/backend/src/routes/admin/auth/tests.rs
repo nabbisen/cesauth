@@ -298,3 +298,19 @@ fn the_scan_sees_every_registration() {
         .count();
     assert_eq!(registered_routes().len(), registrations);
 }
+
+#[test]
+fn a_token_that_could_not_be_checked_is_503_and_no_failed_sign_in() {
+    use cesauth_core::admin::ports::AuthFailure;
+
+    for (failure, status, audit_reason) in [
+        (AuthFailure::MissingBearer,    401, Some("missing_bearer")),
+        (AuthFailure::UnknownToken,     401, Some("unknown_token")),
+        (AuthFailure::DisabledToken,    401, Some("disabled_token")),
+        (AuthFailure::InsufficientRole, 403, Some("insufficient_role")),
+        (AuthFailure::Unavailable,      503, None),
+    ] {
+        assert_eq!(super::failure_status(failure), status, "{failure:?}");
+        assert_eq!(super::failure_reason(failure), audit_reason, "{failure:?}");
+    }
+}
