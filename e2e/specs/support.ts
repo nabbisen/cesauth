@@ -72,8 +72,9 @@ export function collectFailures(page: Page): {
 
 /** What a `.json` address answers: a body, or a status to fail with. */
 export type Answer = object | number;
-/** By pathname. A function gets the `after` of a list's next page. */
-export type Answers = Record<string, Answer | ((after: string | null) => Answer)>;
+/** By pathname. A function gets the `after` of a list's next page, and may
+ *  take its time. */
+export type Answers = Record<string, Answer | ((after: string | null) => Answer | Promise<Answer>)>;
 
 /** Open the page at `at`, behind a sign-in, with stubbed data. */
 export async function openStubbed(page: Page, at: string, json: Answers = {}): Promise<void> {
@@ -85,9 +86,9 @@ export async function openStubbed(page: Page, at: string, json: Answers = {}): P
       ? route.fulfill({ response: shell })
       : route.fallback());
   for (const [path, stub] of Object.entries(json)) {
-    await page.route((url) => url.pathname === path, (route) => {
+    await page.route((url) => url.pathname === path, async (route) => {
       const after = new URL(route.request().url()).searchParams.get('after');
-      const answer = typeof stub === 'function' ? stub(after) : stub;
+      const answer = typeof stub === 'function' ? await stub(after) : stub;
       return typeof answer === 'number'
         ? route.fulfill({ status: answer, body: '' })
         : route.fulfill({ json: answer });

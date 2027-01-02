@@ -63,3 +63,36 @@ fn a_list_of_a_tenant_that_is_gone_has_failed() {
     assert_eq!(list.problem, Some(Problem::Failed));
     assert!(!list.is_empty());
 }
+
+#[test]
+fn a_page_that_is_on_its_way_is_not_asked_for_again() {
+    let mut list = ListState::<u32>::new();
+    assert_eq!(list.start(), Some(None), "the first page continues after nothing");
+    assert_eq!(list.start(), None);
+    list.take(page(&[1], Some("a")));
+    assert_eq!(list.start(), Some(Some("a".to_owned())));
+    assert_eq!(list.start(), None);
+    // A failure can be tried again, and the old message goes meanwhile.
+    list.take(Loaded::Failed);
+    assert_eq!(list.start(), Some(Some("a".to_owned())));
+    assert_eq!(list.problem, None);
+}
+
+#[test]
+fn only_show_more_moves_the_focus_to_the_first_row_it_added() {
+    let mut list = ListState::<u32>::new();
+    list.take(page(&[1, 2], Some("b")));
+    assert_eq!(list.added, None, "the first page leaves the focus alone");
+    list.take(page(&[3, 4], Some("d")));
+    assert_eq!(list.added, Some(2));
+    list.take(Loaded::Failed);
+    assert_eq!(list.added, Some(2), "a failure moves nothing");
+    list.take(page(&[5], None));
+    assert_eq!(list.added, Some(4));
+
+    // A last page with nothing in it: the button goes, the last row takes over.
+    let mut list = ListState::<u32>::new();
+    list.take(page(&[1, 2], Some("b")));
+    list.take(page(&[], None));
+    assert_eq!(list.added, Some(1));
+}

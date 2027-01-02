@@ -176,6 +176,87 @@ test('"Show more" adds the next page, and keeps the rows when it fails', async (
   expect(asked).toEqual(['', 'u-1', 'u-1']);
 });
 
+/** Three pages of members: two rows after the first, one more at the end. */
+const pages = (after: string | null) =>
+  after === null ? { items: [member('u-1')], next: 'u-1' }
+    : after === 'u-1' ? { items: [member('u-2'), member('u-3')], next: 'u-3' }
+      : { items: [member('u-4')], next: null };
+
+test('with the keyboard, "Show more" leads on to the first new row', async ({ page }) => {
+  await openStubbed(page, AT, answers({ [`${DATA}/members.json`]: pages }));
+  const part = section(page, 'Members');
+  const rows = part.locator('tbody tr');
+  const more = part.getByRole('button', { name: 'Show more' });
+  await expect(rows).toHaveCount(1);
+
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(1)).toBeFocused();
+  // Tab goes on from there, not from the top of the page.
+  await page.keyboard.press('Tab');
+  await expect(rows.nth(1).getByRole('link', { name: 'u-2' })).toBeFocused();
+
+  // The last page takes the button away.
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(rows).toHaveCount(4);
+  await expect(more).toHaveCount(0);
+  await expect(rows.nth(3)).toBeFocused();
+});
+
+test('after a failure "Show more" has the focus, and Enter asks again', async ({ page }) => {
+  let asked = 0;
+  await openStubbed(page, AT, answers({
+    [`${DATA}/members.json`]: (after) => {
+      if (after === null) return pages(after);
+      asked += 1;
+      return asked < 3 ? 500 : pages(after);
+    },
+  }));
+  const part = section(page, 'Members');
+  const more = part.getByRole('button', { name: 'Show more' });
+  await expect(part.locator('tbody tr')).toHaveCount(1);
+
+  await more.focus();
+  for (const request of [1, 2]) {
+    await page.keyboard.press('Enter');
+    await expect.poll(() => asked).toBe(request);
+    await expect(part.getByRole('alert')).toHaveText('Failed to load. Please reload.');
+    await expect(more).toBeFocused();
+  }
+  await page.keyboard.press('Enter');
+  await expect(part.locator('tbody tr')).toHaveCount(3);
+});
+
+test('while a page is on its way, "Show more" keeps the focus and asks once', async ({ page }) => {
+  const asked: string[] = [];
+  let arrive = () => {};
+  const held = new Promise<void>((resolve) => { arrive = resolve; });
+  await openStubbed(page, AT, answers({
+    [`${DATA}/members.json`]: async (after) => {
+      asked.push(after ?? '');
+      if (after !== null) await held;
+      return pages(after);
+    },
+  }));
+  const part = section(page, 'Members');
+  const more = part.getByRole('button', { name: 'Show more' });
+  await expect(part.locator('tbody tr')).toHaveCount(1);
+
+  await more.focus();
+  await page.keyboard.press('Enter');
+  await expect(more).toHaveAttribute('aria-disabled', 'true');
+  await expect(more).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+
+  arrive();
+  await expect(part.locator('tbody tr')).toHaveCount(3);
+  await expect(more).not.toHaveAttribute('aria-disabled', 'true');
+  expect(asked).toEqual(['', 'u-1']);
+});
+
 for (const [status, text] of [
   [404, 'There is no such tenant.'],
   [401, 'You are not signed in any more.'],

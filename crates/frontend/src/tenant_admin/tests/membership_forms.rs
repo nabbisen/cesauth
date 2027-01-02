@@ -69,6 +69,26 @@ fn membership_remove_carries_confirm_yes() {
     assert!(html.contains(r#"action="/admin/t/acme/memberships/u-bob/delete""#));
 }
 
+/// Nothing reads a membership to allow anything, so removing one takes no
+/// access away. The sentence is the operator console's.
+#[test]
+fn membership_remove_does_not_say_that_access_goes() {
+    use crate::tenant_admin::forms::membership_remove::{for_group, for_organization, for_tenant};
+    use cesauth_core::tenancy::types::OrganizationRole;
+    let p = principal();
+    let t = tenant();
+    for html in [
+        for_tenant(&p, &t, "u-bob", TenantMembershipRole::Member, "tok-1"),
+        for_organization(&p, &t, "o-1", "eng", "u-bob", OrganizationRole::Member, "tok-1"),
+        for_group(&p, &t, "g-1", "platform", "o-1", "u-bob", "tok-1"),
+    ] {
+        assert!(html.contains("This removes the membership only. Permissions come from role \
+                               assignments, which are not changed."), "{html}");
+        assert!(!html.contains("loses any access"), "{html}");
+        assert!(!html.contains("grant access"), "{html}");
+    }
+}
+
 // ── RFC 071 — footer version hygiene ─────────────────────────────────────
 
 #[test]

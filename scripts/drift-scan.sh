@@ -1581,7 +1581,7 @@ declare -a I18N_CEILINGS=(
     "tenant_admin/forms/group_create.rs	9"
     "tenant_admin/forms/group_delete.rs	18"
     "tenant_admin/forms/membership_add.rs	12"
-    "tenant_admin/forms/membership_remove.rs	5"
+    "tenant_admin/forms/membership_remove.rs	4"
     "tenant_admin/forms/organization_create.rs	11"
     "tenant_admin/forms/organization_set_status.rs	23"
     "tenant_admin/forms/role_assignment_grant.rs	29"

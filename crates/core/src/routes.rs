@@ -279,14 +279,3 @@ pub mod auth {
     pub const PASSKEY_AUTH_START:    &str = "/webauthn/authenticate/start";
     pub const PASSKEY_AUTH_FINISH:   &str = "/webauthn/authenticate/finish";
 }
-
-/// OIDC / OAuth2 endpoints.
-pub mod oidc {
-    pub const AUTHORIZE:        &str = "/oidc/authorize";
-    pub const TOKEN:            &str = "/oidc/token";
-    pub const INTROSPECT:       &str = "/oidc/introspect";
-    pub const USERINFO:         &str = "/oidc/userinfo";
-    pub const JWKS:             &str = "/jwks.json";
-    pub const DISCOVERY:        &str = "/.well-known/openid-configuration";
-    pub const END_SESSION:      &str = "/oidc/end-session";
-}

@@ -1,8 +1,8 @@
 //! Tenant-scoped membership remove (one-step confirm).
 //!
-//! Mildly destructive — cuts off the user from anything they were
-//! getting via that membership. One-step confirm between the click
-//! and the commit (no diff page, just a yes/no).
+//! Removes the membership and nothing else: permissions come from role
+//! assignments. One-step confirm between the click and the commit (no diff
+//! page, just a yes/no).
 
 use crate::escape;
 use cesauth_core::admin::types::AdminPrincipal;
@@ -27,7 +27,6 @@ pub fn for_tenant(
         &format!("Remove user <code>{}</code> from tenant <code>{}</code>?",
             escape(user_id), escape(&tenant.slug)),
         Some(("Role being removed", word(tenant_membership_role_key(role)))),
-        "tenant",
         csrf,
     );
     tenant_admin_frame(
@@ -53,7 +52,6 @@ pub fn for_organization(
         &format!("Remove user <code>{}</code> from organization <code>{}</code>?",
             escape(user_id), escape(org_slug)),
         Some(("Role being removed", word(organization_role_key(role)))),
-        "organization",
         csrf,
     );
     tenant_admin_frame(
@@ -84,7 +82,6 @@ pub fn for_group(
         &format!("Remove user <code>{}</code> from group <code>{}</code>?",
             escape(user_id), escape(group_slug)),
         None,
-        "group",
         csrf,
     );
     tenant_admin_frame(
@@ -104,7 +101,6 @@ fn render_body(
     form_action:  &str,
     headline:     &str,
     role_row:     Option<(&str, &str)>,
-    parent_kind:  &str,
     csrf:         &str,
 ) -> String {
     let role_html = match role_row {
@@ -120,8 +116,7 @@ fn render_body(
   <h3>Remove member</h3>
   <p>{headline}</p>
   <table><tbody>{role_html}</tbody></table>
-  <p class="muted">After remove, the user immediately loses any access tied to this {kind} membership.
-     Other memberships at broader scopes may continue to grant access.</p>
+  <p class="muted">{note}</p>
 </section>
 <section aria-label="Apply or cancel">
   <form method="post" action="{action}">
@@ -135,7 +130,7 @@ fn render_body(
 </section>"##,
         back   = back_href,
         action = form_action,
-        kind   = escape(parent_kind),
+        note   = escape(word(MessageKey::MembershipRemoveNote)),
         csrf   = escape(csrf),
     )
 }
