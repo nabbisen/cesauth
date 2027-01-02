@@ -38,6 +38,7 @@ Version numbers after the next release are a plan, not a promise.
 | any release | patch | **Promoting a trial user has two gaps.** A failure to end the trial token is ignored, and a repeated request gets an error although the first one worked. |
 | any release | patch | **Accepting and withdrawing an invitation at the same moment** can both succeed. The update should apply only to an open invitation. |
 | any release | patch | **Send `cache-control: no-store` on `/api/v1`**, as all other private answers do, and check it for every route. |
+| any release | patch | **Removing a membership that is not there** still writes an audit event, in both consoles and `/api/v1`. Say whether a row was removed, and record only what happened. |
 | any release | patch | **Record a successful administrator sign-in.** Today only a failed one leaves an event. |
 | RFC 131 R3 | minor | **Sign in without JavaScript.** `/` and `/login` need it today, against the rendering policy. |
 | RFC first | minor | **Accessibility of all pages.** Only `/` and `/login` are tested. Link errors to their fields, move the focus to the first wrong one, and test the pages behind a sign-in. |

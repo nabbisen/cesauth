@@ -158,7 +158,10 @@ buttons; each list failing alone. The new links in `links.spec.ts`.
 
 1. `TenantRepository::count_by_status`, both adapters, one `GROUP BY`. An
    unknown status is an error. The result has four fields and `total()`.
-2. `/admin/tenancy.json`: `{pending, active, suspended, deleted, total}`.
+2. `/admin/tenancy.json`: `{pending, active, suspended, deleted, total,
+   can_manage}`. Without `can_manage` the page offers no "Create tenant" and
+   says so, like the tenant list. *(`can_manage` added 2027-01-02, after the
+   review of slice C: acceptance 7 needs it.)*
 3. The page: a table of four rows and the total, or one error message.
 4. Delete `tenancy_console/overview.rs` in the frontend and the unused
    functions in the backend's `overview.rs`. Its warning not to delete them
