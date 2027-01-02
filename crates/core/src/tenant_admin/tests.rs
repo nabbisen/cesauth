@@ -44,6 +44,9 @@ impl TenantRepository for StubTenants {
     async fn page(&self, _: Option<&str>, _: u32) -> PortResult<Vec<Tenant>> {
         unimplemented!("the tenant area reads no pages")
     }
+    async fn count_by_status(&self) -> PortResult<crate::tenancy::console::TenantStatusCounts> {
+        unimplemented!("the tenant area counts no tenants")
+    }
     async fn set_status(&self, _: &str, _: TenantStatus, _: i64) -> PortResult<()> { Ok(()) }
     async fn update_display_name(&self, _: &str, _: &str, _: i64) -> PortResult<()> { Ok(()) }
 }

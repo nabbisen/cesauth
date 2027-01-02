@@ -2,6 +2,7 @@
 
 use cesauth_core::ports::{PortError, PortResult};
 use cesauth_core::tenancy::page;
+use cesauth_core::tenancy::console::{self, TenantStatusCounts};
 use cesauth_core::tenancy::ports::TenantRepository;
 use cesauth_core::tenancy::types::{Tenant, TenantStatus};
 use serde::Deserialize;
@@ -50,6 +51,12 @@ fn status_str(s: TenantStatus) -> &'static str {
         TenantStatus::Suspended => "suspended",
         TenantStatus::Deleted   => "deleted",
     }
+}
+
+#[derive(Deserialize)]
+struct StatusCountRow {
+    status: String,
+    n:      i64,
 }
 
 impl TenantRow {
@@ -123,6 +130,14 @@ impl TenantRepository for CloudflareTenantRepository<'_> {
             .all().await.map_err(|_| PortError::Unavailable)?;
         let rows: Vec<TenantRow> = rows.results().map_err(|_| PortError::Serialization)?;
         rows.into_iter().map(TenantRow::into_domain).collect()
+    }
+
+    async fn count_by_status(&self) -> PortResult<TenantStatusCounts> {
+        let db = db(self.env)?;
+        let rows = db.prepare(console::TENANTS_BY_STATUS_SQL)
+            .all().await.map_err(|_| PortError::Unavailable)?;
+        let rows: Vec<StatusCountRow> = rows.results().map_err(|_| PortError::Serialization)?;
+        TenantStatusCounts::from_rows(rows.iter().map(|r| (r.status.as_str(), r.n)))
     }
 
     async fn set_status(

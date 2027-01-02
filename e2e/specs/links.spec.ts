@@ -300,8 +300,12 @@ const STUBS: Record<string, Stub[]> = {
 
   '/admin/tenancy': [{
     at: '/admin/tenancy',
-    json: { '/admin/tenancy.json': { tenant_count: 3 } },
-    ready: (p) => p.locator('strong', { hasText: '3' }),
+    json: {
+      '/admin/tenancy.json': {
+        pending: 0, active: 3, suspended: 0, deleted: 0, total: 3, can_manage: true,
+      },
+    },
+    ready: (p) => p.getByRole('table'),
     links: true,
   }],
   '/admin/tenancy/tenants': [{

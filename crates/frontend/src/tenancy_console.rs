@@ -48,14 +48,12 @@
 
 pub mod forms;
 pub mod frame;
-pub mod overview;
 pub mod organizations;
 pub mod role_assignments;
 pub mod subscription;
 
 pub use frame::TenancyConsoleTab;
 pub use organizations::organization_detail_page;
-pub use overview::overview_page as tenancy_console_overview_page;
 pub use role_assignments::user_role_assignments_page;
 pub use subscription::subscription_history_page;
 

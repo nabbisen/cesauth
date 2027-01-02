@@ -143,7 +143,7 @@ empty page.
 | Method | Path | Actor | Audit kind | View / template | Rendering | Rendering test | CSRF |
 |---|---|---|---|---|---|---|---|
 | GET | `/admin/tenancy` | System admin | none | tenancy overview | client | n/a | N/A (GET) |
-| GET | `/admin/tenancy.json` | System admin | none | JSON (`tenant_count`) | n/a | n/a | N/A (GET) |
+| GET | `/admin/tenancy.json` | System admin | none | JSON (`pending`, `active`, `suspended`, `deleted`, `total`, `can_manage`) | n/a | n/a | N/A (GET) |
 | GET | `/admin/tenancy/tenants` | System admin | none | tenant list | client | n/a | N/A (GET) |
 | GET | `/admin/tenancy/tenants.json` | System admin | none | JSON (`items`, `next`, `can_manage`); `?after=` | n/a | n/a | N/A (GET) |
 | GET | `/admin/tenancy/tenants/:tid` | System admin | none | tenant detail | client | n/a | N/A (GET) |

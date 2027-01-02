@@ -144,6 +144,9 @@ cesauth does not calculate prices or send invoices.
 `/admin/tenancy` is for operators: they see and change all tenants.
 Reading works with any admin role; changing needs `operations`.
 
+The first page counts the tenants by status: pending, active, suspended,
+deleted and their sum. If they cannot be read, it shows no number at all.
+
 The list of tenants shows every tenant, deleted ones too. A tenant's page
 shows the tenant, its subscription, its organizations (deleted ones too), the
 groups directly under it and its members. Long lists come 50 rows at a time,

@@ -15,7 +15,7 @@ use cesauth_core::routes::tenancy_console as routes;
 /// Tabs in the tenancy console nav.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TenancyConsoleTab {
-    /// `/admin/tenancy` — landing page, deployment-wide counters.
+    /// `/admin/tenancy` — landing page, tenants by status.
     Overview,
     /// `/admin/tenancy/tenants` — tenant catalogue.
     Tenants,

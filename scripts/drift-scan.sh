@@ -1575,7 +1575,6 @@ declare -a I18N_CEILINGS=(
     "tenancy_console/forms/token_mint.rs	31"
     "tenancy_console/frame.rs	3"
     "tenancy_console/organizations.rs	26"
-    "tenancy_console/overview.rs	24"
     "tenancy_console/role_assignments.rs	15"
     "tenancy_console/subscription.rs	7"
     "tenant_admin/forms/group_create.rs	9"

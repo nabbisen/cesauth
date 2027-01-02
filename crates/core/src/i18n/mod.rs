@@ -684,12 +684,10 @@ pub enum MessageKey {
     /// `/admin/tenancy/tenants/new`, one destination, one name (G1
     /// decision §4).
     TenancyCreateTenantLink,
-    TenancyOverviewTenantCountLabel,
-    /// **Not `FetchFailed`** — this is an inline label beside a count,
-    /// not a page-level failure state, and the G1 decision's §1 ruling
-    /// gives it its own wording without `FetchFailed`'s "Please reload."
-    /// instruction.
-    TenancyOverviewTenantCountFetchFailed,
+    /// The overview's table: the column of numbers, and the row that adds
+    /// them (RFC 189 §3.7).
+    TenancyOverviewCountColumn,
+    TenancyOverviewTotal,
     TenancyTenantsBackLink,
     TenancyTenantsEmpty,
     TenancyTenantsColSlug,
@@ -2526,23 +2524,13 @@ fn lookup_audit_chain(key: &MessageKey, locale: Locale) -> Option<&'static str> 
             Locale::Ja => "テナント作成",
             Locale::En => "Create tenant",
         },
-        // RFC 185 §5.3 screen 3 review: the literal this replaced carried a
-        // TRAILING SPACE (`"登録テナント数: "`), which the conversion
-        // faithfully reproduced. Whitespace inside a catalog value is
-        // invisible to review, invisible to
-        // `no_two_keys_share_text_within_a_locale` (which compares exact
-        // strings, so `"X: "` and `"X:"` are simply different keys' text),
-        // and the first thing a translation tool trims. The separator now
-        // lives in the markup as its own text node
-        // (`pages/operator/tenancy.rs`), where it is visible and cannot be
-        // trimmed away; the value is clean. Do not reintroduce the space.
-        TenancyOverviewTenantCountLabel => match locale {
-            Locale::Ja => "登録テナント数:",
-            Locale::En => "Registered tenants:",
+        TenancyOverviewCountColumn => match locale {
+            Locale::Ja => "テナント数",
+            Locale::En => "Number of tenants",
         },
-        TenancyOverviewTenantCountFetchFailed => match locale {
-            Locale::Ja => "テナント数の読み込みに失敗しました。",
-            Locale::En => "Failed to load the tenant count.",
+        TenancyOverviewTotal => match locale {
+            Locale::Ja => "合計",
+            Locale::En => "Total",
         },
         TenancyTenantsBackLink => match locale {
             Locale::Ja => "← テナント管理",

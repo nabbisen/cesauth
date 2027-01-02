@@ -176,8 +176,8 @@ fn for_each_key(mut f: impl FnMut(MessageKey)) {
         AuditChainColumnsAckTitle | AuditChainColumnsAckNote | AuditChainColumnsMoreNote |
         AuditChainColumnsAckButton |
         TenancyOverviewPageTitle | TenancyTenantsPageTitle | TenancyTenantDetailPageTitle |
-        TenancyCreateTenantLink | TenancyOverviewTenantCountLabel |
-        TenancyOverviewTenantCountFetchFailed | TenancyTenantsBackLink | TenancyTenantsEmpty |
+        TenancyCreateTenantLink | TenancyOverviewCountColumn |
+        TenancyOverviewTotal | TenancyTenantsBackLink | TenancyTenantsEmpty |
         TenancyTenantsColSlug | TenancyTenantsColDisplayName | TenancyTenantsRowDetailLink |
         TenantStatusPending | TenantStatusActive | TenantStatusDeleted |
         TenancyTenantDetailBackLink | TenancyTenantDetailStatusChangeLink |
@@ -352,8 +352,8 @@ fn for_each_key(mut f: impl FnMut(MessageKey)) {
         AuditChainColumnsAckTitle, AuditChainColumnsAckNote, AuditChainColumnsMoreNote,
         AuditChainColumnsAckButton,
         TenancyOverviewPageTitle, TenancyTenantsPageTitle, TenancyTenantDetailPageTitle,
-        TenancyCreateTenantLink, TenancyOverviewTenantCountLabel,
-        TenancyOverviewTenantCountFetchFailed, TenancyTenantsBackLink, TenancyTenantsEmpty,
+        TenancyCreateTenantLink, TenancyOverviewCountColumn,
+        TenancyOverviewTotal, TenancyTenantsBackLink, TenancyTenantsEmpty,
         TenancyTenantsColSlug, TenancyTenantsColDisplayName, TenancyTenantsRowDetailLink,
         TenantStatusPending, TenantStatusActive, TenantStatusDeleted,
         TenancyTenantDetailBackLink, TenancyTenantDetailStatusChangeLink,

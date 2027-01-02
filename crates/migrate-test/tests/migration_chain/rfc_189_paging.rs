@@ -5,6 +5,7 @@ use cesauth_adapter_test::tenancy::{
     InMemoryGroupRepository, InMemoryMembershipRepository, InMemoryOrganizationRepository,
     InMemoryTenantRepository,
 };
+use cesauth_core::tenancy::console::{self, TenantStatusCounts};
 use cesauth_core::tenancy::page::{self, Page, PAGE_READ};
 use cesauth_core::tenancy::ports::{
     GroupRepository, MembershipRepository, OrganizationRepository, TenantRepository,
@@ -212,5 +213,45 @@ async fn members_of_a_tenant_by_user_id() {
                      params![T, after.unwrap_or_default(), PAGE_READ])
         }).await;
         check("members", n, memory, sql);
+    }
+}
+
+/// The overview's numbers add up to its total, and the total is the number of
+/// rows of the list over all its pages (RFC 189, acceptance 4).
+#[tokio::test]
+async fn the_counts_add_up_to_the_rows_of_the_list() {
+    const STATUSES: [(TenantStatus, &str); 4] = [
+        (TenantStatus::Pending, "pending"), (TenantStatus::Active, "active"),
+        (TenantStatus::Suspended, "suspended"), (TenantStatus::Deleted, "deleted"),
+    ];
+    for n in SIZES {
+        let conn = db();
+        conn.execute("DELETE FROM tenants", []).unwrap();
+        let repo = InMemoryTenantRepository::default();
+        for (i, slug) in keys(n).into_iter().enumerate() {
+            // Unequal shares, so that a count in the wrong place shows.
+            let (status, text) = STATUSES[[0, 1, 1, 1, 2, 2, 3][i % 7]];
+            conn.execute(
+                "INSERT INTO tenants (id, slug, display_name, status, created_at, updated_at)
+                 VALUES (?1, ?1, 'x', ?2, 0, 0)",
+                params![slug, text],
+            ).unwrap();
+            repo.create(&Tenant {
+                id: slug.clone(), slug, display_name: "x".into(), status,
+                created_at: 0, updated_at: 0,
+            }).await.unwrap();
+        }
+        let rows = conn
+            .prepare(console::TENANTS_BY_STATUS_SQL).unwrap()
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))).unwrap()
+            .collect::<Result<Vec<_>, _>>().unwrap();
+        let sql = TenantStatusCounts::from_rows(rows.iter().map(|(s, n)| (s.as_str(), *n))).unwrap();
+        assert_eq!(sql, repo.count_by_status().await.unwrap(), "{n} rows: the two adapters differ");
+
+        let listed = all_pages(async |after| {
+            sql_page(&conn, "slug", page::TENANTS_SQL, params![after.unwrap_or_default(), PAGE_READ])
+        }).await.concat().len();
+        assert_eq!(sql.total(), listed as i64, "{n} rows");
+        assert_eq!(listed, n);
     }
 }

@@ -1,6 +1,6 @@
 /**
- * The tenancy console's tenant list and tenant page (RFC 189 §3.3–3.5), in a
- * browser with stubbed `.json`: what is offered to whom, and what is said when
+ * The tenancy console's overview, tenant list and tenant page (RFC 189
+ * §3.3–3.7), in a browser with stubbed `.json`: what is offered to whom, and what is said when
  * something is missing or could not be read.
  *
  * No sign-in: this tests the browser app, not the Worker's routes behind it.
@@ -284,5 +284,34 @@ for (const canManage of [true, false]) {
     await expect(page.getByRole('link', { name: 'Details' })).toHaveAttribute('href', AT);
     await expect(page.getByRole('link', { name: 'Create tenant' })).toHaveCount(canManage ? 1 : 0);
     await expect(page.getByText('can look, but not change anything')).toHaveCount(canManage ? 0 : 1);
+  });
+}
+
+const counts = { pending: 1, active: 5, suspended: 2, deleted: 3, total: 11 };
+
+for (const canManage of [true, false]) {
+  test(`the overview, can_manage ${canManage}`, async ({ page }) => {
+    await openStubbed(page, '/admin/tenancy', {
+      '/admin/tenancy.json': { ...counts, can_manage: canManage },
+    });
+
+    await expect(page.getByRole('row')).toHaveText([
+      'StatusNumber of tenants', 'Pending1', 'Active5', 'Suspended2', 'Deleted3', 'Total11',
+    ]);
+    await expect(page.getByRole('link', { name: 'Create tenant' })).toHaveCount(canManage ? 1 : 0);
+    await expect(page.getByText('can look, but not change anything')).toHaveCount(canManage ? 0 : 1);
+  });
+}
+
+for (const [status, text] of [
+  [401, 'You are not signed in any more.'],
+  [500, 'Failed to load. Please reload.'],
+] as const) {
+  test(`an overview that gets ${status} shows no number`, async ({ page }) => {
+    await openStubbed(page, '/admin/tenancy', { '/admin/tenancy.json': status });
+
+    await expect(page.getByRole('alert')).toContainText(text);
+    await expect(page.getByRole('table')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Create tenant' })).toHaveCount(0);
   });
 }

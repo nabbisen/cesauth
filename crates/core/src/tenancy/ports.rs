@@ -10,6 +10,7 @@
 //! separate port added when the retention job lands.
 
 use crate::ports::PortResult;
+use crate::tenancy::console::TenantStatusCounts;
 use crate::types::UnixSeconds;
 
 use super::types::{
@@ -45,6 +46,9 @@ pub trait TenantRepository {
     /// Up to `limit` tenants whose slug is after `after`, in slug order.
     /// Deleted ones are included.
     async fn page(&self, after: Option<&str>, limit: u32) -> PortResult<Vec<Tenant>>;
+
+    /// How many tenants there are, by status, deleted ones included.
+    async fn count_by_status(&self) -> PortResult<TenantStatusCounts>;
 
     async fn set_status(
         &self,

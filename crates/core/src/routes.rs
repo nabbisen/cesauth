@@ -92,6 +92,7 @@ pub mod tenancy_console {
 
     // ── What the pages read (RFC 189) ───────────────────────────────────
     // A list takes `?after=<key>` for its next page.
+    pub const OVERVIEW_JSON:  &str = "/admin/tenancy.json";
     pub const TENANTS_JSON:   &str = "/admin/tenancy/tenants.json";
     pub fn tenant_detail_json(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}/detail.json") }
     pub fn tenant_organizations_json(tid: &str) -> String { format!("/admin/tenancy/tenants/{tid}/organizations.json") }

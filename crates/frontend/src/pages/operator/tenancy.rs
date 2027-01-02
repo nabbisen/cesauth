@@ -16,11 +16,13 @@
 //! `load` (RFC 189).
 
 use leptos::prelude::*;
-use cesauth_core::i18n::{lookup, tenant_status_key, MessageKey};
+use cesauth_core::i18n::{lookup, tenant_status_key, Locale, MessageKey};
 use cesauth_core::routes::tenancy_console as routes;
-use cesauth_core::tenancy::types::Tenant;
+use cesauth_core::tenancy::console::Overview;
+use cesauth_core::tenancy::types::{Tenant, TenantStatus};
 
 use crate::app::mounted_locale;
+use load::Loaded;
 
 mod list;
 mod load;
@@ -32,25 +34,11 @@ pub use tenant::TenancyTenantDetail;
 
 // ─── Tenancy overview (/admin/tenancy) ───────────────────────────────────────
 
-#[derive(Debug, Clone, serde::Deserialize)]
-struct OverviewData { tenant_count: usize }
-
-/// Tenancy management overview (`/admin/tenancy`).
+/// Tenancy management overview (`/admin/tenancy`): tenants by status.
 #[component]
 pub fn TenancyOverview() -> impl IntoView {
     let locale = mounted_locale();
-    let data = LocalResource::new(|| async {
-        // `Result::and_then` takes a synchronous closure; `.json()` is async,
-        // so the fetch/parse must be sequenced with an explicit match rather
-        // than chained through `and_then` (RFC 127 R3).
-        match gloo_net::http::Request::get("/admin/tenancy.json")
-            .header("Accept", "application/json")
-            .send().await
-        {
-            Ok(r)  => r.json::<OverviewData>().await.ok(),
-            Err(_) => None,
-        }
-    });
+    let data = LocalResource::new(|| load::load::<Overview>(routes::OVERVIEW_JSON, None));
 
     view! {
         <main lang=locale.bcp47()>
@@ -58,19 +46,55 @@ pub fn TenancyOverview() -> impl IntoView {
             <nav>
                 <ul>
                     <li><a href=routes::TENANTS>{lookup(MessageKey::TenancyTenantsPageTitle, locale)}</a></li>
-                    <li><a href=routes::TENANTS_NEW>{lookup(MessageKey::TenancyCreateTenantLink, locale)}</a></li>
                     <li><a href="/admin/console">{lookup(MessageKey::OperatorConsoleBackLink, locale)}</a></li>
                 </ul>
             </nav>
             <Suspense fallback=move || view! { <p aria-busy="true">{lookup(MessageKey::FetchLoading, locale)}</p> }>
                 {move || data.get().map(|d| match d {
-                    Some(d) => view! {
-                        <p>{lookup(MessageKey::TenancyOverviewTenantCountLabel, locale)}" "<strong>{d.tenant_count}</strong></p>
-                    }.into_any(),
-                    None => view! { <p>{lookup(MessageKey::TenancyOverviewTenantCountFetchFailed, locale)}</p> }.into_any(),
+                    Loaded::Ok(overview) => numbers(overview, locale),
+                    Loaded::SignedOut => list::problem_message(list::Problem::SignedOut, locale),
+                    Loaded::NotFound | Loaded::Failed => list::problem_message(list::Problem::Failed, locale),
                 })}
             </Suspense>
         </main>
+    }
+}
+
+/// The four numbers and their sum. There is a table only when all were read.
+fn numbers(overview: Overview, locale: Locale) -> AnyView {
+    let rows = [
+        (TenantStatus::Pending,   overview.pending),
+        (TenantStatus::Active,    overview.active),
+        (TenantStatus::Suspended, overview.suspended),
+        (TenantStatus::Deleted,   overview.deleted),
+    ];
+    view! {
+        {may_create(overview.can_manage, locale)}
+        <table>
+            <thead><tr>
+                <th scope="col">{lookup(MessageKey::Status, locale)}</th>
+                <th scope="col">{lookup(MessageKey::TenancyOverviewCountColumn, locale)}</th>
+            </tr></thead>
+            <tbody>
+                {rows.into_iter().map(|(status, n)| view! {
+                    <tr><th scope="row">{lookup(tenant_status_key(status), locale)}</th><td>{n}</td></tr>
+                }).collect::<Vec<_>>()}
+            </tbody>
+            <tfoot>
+                <tr><th scope="row">{lookup(MessageKey::TenancyOverviewTotal, locale)}</th><td>{overview.total}</td></tr>
+            </tfoot>
+        </table>
+    }.into_any()
+}
+
+/// "Create tenant", or the sentence that the role can only look.
+fn may_create(can_manage: bool, locale: Locale) -> AnyView {
+    if can_manage {
+        view! {
+            <p><a href=routes::TENANTS_NEW>{lookup(MessageKey::TenancyCreateTenantLink, locale)}</a></p>
+        }.into_any()
+    } else {
+        view! { <p>{lookup(MessageKey::ConsoleReadOnlyNote, locale)}</p> }.into_any()
     }
 }
 
@@ -113,13 +137,7 @@ pub fn TenancyTenants() -> impl IntoView {
         <main lang=locale.bcp47()>
             <h1>{lookup(MessageKey::TenancyTenantsPageTitle, locale)}</h1>
             <p><a href=routes::ROOT>{lookup(MessageKey::TenancyTenantsBackLink, locale)}</a></p>
-            {move || can_manage().map(|may| if may {
-                view! {
-                    <p><a href=routes::TENANTS_NEW>{lookup(MessageKey::TenancyCreateTenantLink, locale)}</a></p>
-                }.into_any()
-            } else {
-                view! { <p>{lookup(MessageKey::ConsoleReadOnlyNote, locale)}</p> }.into_any()
-            })}
+            {move || can_manage().map(|may| may_create(may, locale))}
             {list::paged_list(state, routes::TENANTS_JSON.to_owned(), headers, MessageKey::TenancyTenantsEmpty, row, locale)}
         </main>
     }

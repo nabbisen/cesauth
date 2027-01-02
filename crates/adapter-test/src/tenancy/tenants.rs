@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use cesauth_core::ports::{PortError, PortResult};
+use cesauth_core::tenancy::console::TenantStatusCounts;
 use cesauth_core::tenancy::ports::TenantRepository;
 use cesauth_core::tenancy::types::{Tenant, TenantStatus};
 
@@ -33,6 +34,13 @@ impl TenantRepository for InMemoryTenantRepository {
     async fn page(&self, after: Option<&str>, limit: u32) -> PortResult<Vec<Tenant>> {
         let rows = self.rows.lock().unwrap().values().cloned().collect();
         Ok(super::page_of(rows, |r: &Tenant| &r.slug, after, limit))
+    }
+    async fn count_by_status(&self) -> PortResult<TenantStatusCounts> {
+        let mut counts = TenantStatusCounts::default();
+        for row in self.rows.lock().unwrap().values() {
+            counts.add(row.status, 1);
+        }
+        Ok(counts)
     }
     async fn set_status(&self, id: &str, s: TenantStatus, now: i64) -> PortResult<()> {
         let mut g = self.rows.lock().unwrap();
